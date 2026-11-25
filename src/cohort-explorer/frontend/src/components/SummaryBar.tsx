@@ -13,7 +13,7 @@ import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import ViewSidebarIcon from "@mui/icons-material/ViewSidebar";
 import TableRowsIcon from "@mui/icons-material/TableRows";
 import type { CohortSummary, ColumnMapping } from "../api";
-import { deleteCohort, exportUrl, listCohorts } from "../api";
+import { deleteCohort, exportUrl, listCohorts, omopSqlUrl } from "../api";
 import type { Counts, FilterState } from "../types";
 import RunWorkflowDialog from "./RunWorkflowDialog";
 import SaveCohortDialog from "./SaveCohortDialog";
@@ -32,12 +32,13 @@ interface Props {
   mappings: ColumnMapping[];
   onLoadCohort: (name: string) => void;
   onCohortSaved: (name: string) => void;
+  hasOmopCohort: boolean;
 }
 
 export default function SummaryBar({
   counts, filters, loading, onDisconnect,
   filterPaneVisible, gridPaneVisible, onToggleFilterPane, onToggleGridPane,
-  activeCohort, datasource, mappings, onLoadCohort, onCohortSaved,
+  activeCohort, datasource, mappings, onLoadCohort, onCohortSaved, hasOmopCohort,
 }: Props) {
   const [workflowOpen, setWorkflowOpen] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
@@ -224,6 +225,11 @@ export default function SummaryBar({
       >
         Export TSV
       </Button>
+      {hasOmopCohort && (
+        <Button variant="outlined" size="small" startIcon={<DownloadIcon />} href={omopSqlUrl()}>
+          Download SQL
+        </Button>
+      )}
       <RunWorkflowDialog
         open={workflowOpen}
         onClose={() => setWorkflowOpen(false)}

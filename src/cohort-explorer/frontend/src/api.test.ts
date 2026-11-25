@@ -148,6 +148,12 @@ describe("exportUrl", () => {
   });
 });
 
+describe("omopSqlUrl", () => {
+  it("points at the SQL download of the active OMOP cohort", () => {
+    expect(api.omopSqlUrl()).toBe("/proxy/8080/api/omop/cohort/sql");
+  });
+});
+
 describe("OMOP concept search request", () => {
   it("sends the database, schema, domain and search text as query parameters", async () => {
     const fetchSpy = mockFetch({ json: () => Promise.resolve([]) });

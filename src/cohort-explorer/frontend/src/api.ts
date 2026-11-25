@@ -75,6 +75,11 @@ export function exportUrl(filters: FilterState): string {
   return `${BASE}/api/export?${buildParams(filters)}`;
 }
 
+// The SQL of the active OMOP cohort, as a file the browser downloads.
+export function omopSqlUrl(): string {
+  return `${BASE}/api/omop/cohort/sql`;
+}
+
 export interface ColumnMapping {
   column: string;
   type: string;

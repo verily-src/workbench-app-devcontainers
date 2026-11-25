@@ -37,9 +37,10 @@ vi.mock("./components/FilterPanel", () => ({
 }));
 vi.mock("./components/DataGrid", () => ({ default: () => <div /> }));
 vi.mock("./components/SummaryBar", () => ({
-  default: (props: { datasource: string; onDisconnect: () => void }) => (
+  default: (props: { datasource: string; onDisconnect: () => void; hasOmopCohort: boolean }) => (
     <div>
       <div data-testid="datasource">{props.datasource}</div>
+      <div data-testid="has-omop-cohort">{String(props.hasOmopCohort)}</div>
       <button onClick={props.onDisconnect}>Disconnect</button>
     </div>
   ),
@@ -189,6 +190,25 @@ describe("App showing the criteria of an OMOP cohort", () => {
     await userEvent.click(screen.getByRole("button", { name: "Disconnect" }));
 
     expect(localStorage.getItem("cohort-explorer-criteria")).toBeNull();
+  });
+
+  it("tells the summary bar that an OMOP cohort is active, so the SQL download shows", async () => {
+    render(<App />);
+    await clickOpen("open with folder");
+
+    await screen.findByTestId("filter-panel");
+    expect(screen.getByTestId("has-omop-cohort").textContent).toBe("true");
+  });
+
+  it("tells the summary bar no OMOP cohort is active when the saved connection is not one", async () => {
+    localStorage.setItem(
+      "cohort-explorer-state",
+      JSON.stringify({ resourceId: "my-db", filters: {}, tableName: "orders" }),
+    );
+    render(<App />);
+
+    await screen.findByTestId("filter-panel");
+    expect(screen.getByTestId("has-omop-cohort").textContent).toBe("false");
   });
 
   it("shows no criteria when the saved connection is not an OMOP cohort", async () => {

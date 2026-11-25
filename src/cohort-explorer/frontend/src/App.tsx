@@ -454,6 +454,7 @@ export default function App() {
           mappings={mappings}
           onLoadCohort={handleLoadCohort}
           onCohortSaved={handleCohortSaved}
+          hasOmopCohort={criteria.length > 0}
         />
         <Box sx={{ flex: 1, overflow: "hidden" }}>
           <Allotment defaultSizes={[280, 1000]} snap>

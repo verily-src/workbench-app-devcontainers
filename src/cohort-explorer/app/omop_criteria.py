@@ -226,6 +226,39 @@ def build_person_list_sql(spec):
     )
 
 
+def build_exported_sql(spec):
+    """Return the person list SQL with a header that says in words what the rules are.
+
+    The header is SQL comments, so the text runs as it is in a notebook or a SQL client.
+    Every value in it passed parse_spec (allow-listed domain, integers, finite numbers), so
+    nothing in it can end a comment line.
+    """
+    clean_spec = parse_spec(spec)
+    header_lines = ["-- People who match every rule below. Made by Cohort Explorer."]
+    for rule_number, rule in enumerate(clean_spec["criteria"], start=1):
+        header_lines.append(f"-- Rule {rule_number}: {_describe_rule_in_words(rule)}")
+    header_lines += [
+        "-- Filters set in the Explorer grid are not included.",
+        "-- One row per person. _rowid repeats person_id.",
+    ]
+    return "\n".join(header_lines) + "\n" + build_person_list_sql(clean_spec) + ";\n"
+
+
+def _describe_rule_in_words(rule):
+    """Return a rule as one line, for example: Has measurement, concept IDs 4200001, result from 5.0 to 7.0"""
+    words = "Does not have" if rule["exclude"] else "Has"
+    ids = ", ".join(str(concept_id) for concept_id in rule["concept_ids"])
+    line = f"{words} {rule['domain']}, concept IDs {ids}"
+    value_min, value_max = rule["value_min"], rule["value_max"]
+    if value_min is not None and value_max is not None:
+        return f"{line}, result from {value_min} to {value_max}"
+    if value_min is not None:
+        return f"{line}, result of at least {value_min}"
+    if value_max is not None:
+        return f"{line}, result of at most {value_max}"
+    return line
+
+
 def get_summary_column_names(rule_number):
     """Return the two summary column names of a "Has" rule: items and first date."""
     return (

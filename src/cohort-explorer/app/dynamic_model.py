@@ -23,6 +23,7 @@ _active_mapping: list[dict] | None = None
 _active_model: type | None = None
 _active_table_name: str | None = None
 _entity_column: str | None = None
+_active_export_text: str | None = None
 
 
 class DynamicBase(DeclarativeBase):
@@ -31,9 +32,11 @@ class DynamicBase(DeclarativeBase):
 
 def set_active_mapping(mappings: list[dict], table_name: str = "data", needs_pk: bool = True, entity_column: str | None = None):
     global _active_mapping, _active_model, _active_table_name, _pk_name, _entity_column
+    global _active_export_text
     _active_mapping = mappings
     _active_table_name = table_name
     _entity_column = entity_column
+    _active_export_text = None
 
     DynamicBase.metadata.clear()
 
@@ -80,6 +83,7 @@ _JOIN_ROWID_COLUMN = "_rowid"  # must match joins.ROWID_COLUMN
 def set_active_join_mapping(
     mappings: list[dict], select_sql: str, resource_id: str,
     table_name: str = "joined", entity_column: str | None = None,
+    export_text: str | None = None,
 ):
     """Map the dynamic model to a joined Aurora SELECT instead of a single
     physical table (BENCH-10344 J09). The join is read-only: __table__ is a
@@ -93,11 +97,16 @@ def set_active_join_mapping(
     (ROW_NUMBER() OVER ()). A real join column can't serve as the ORM primary
     key: in a 1:N join no column — not even the "count distinct by" entity
     column — is guaranteed unique per output row, and SQLAlchemy's identity
-    map silently drops rows that share a mapped "primary key"."""
+    map silently drops rows that share a mapped "primary key".
+
+    export_text (optional) is the SQL a user can download, with a header in comments. Only an
+    OMOP cohort sets it. It is saved to disk with the join, so it survives a restart."""
     global _active_mapping, _active_model, _active_table_name, _pk_name, _entity_column
+    global _active_export_text
     _active_mapping = mappings
     _active_table_name = table_name
     _entity_column = entity_column
+    _active_export_text = export_text
 
     DynamicBase.metadata.clear()
 
@@ -122,7 +131,7 @@ def set_active_join_mapping(
             "table_name": table_name,
             "needs_pk": False,
             "entity_column": entity_column,
-            "join": {"select_sql": select_sql, "resource_id": resource_id},
+            "join": {"select_sql": select_sql, "resource_id": resource_id, "export_text": export_text},
         }))
     except Exception as e:
         logger.warning("Failed to save join schema to disk: %s", e)
@@ -174,6 +183,11 @@ def get_entity_column() -> str | None:
     return _entity_column
 
 
+def get_active_export_text() -> str | None:
+    """Return the downloadable SQL of the active OMOP cohort, or None if none is active."""
+    return _active_export_text
+
+
 def load_schema_from_disk():
     if not _SCHEMA_FILE.exists():
         return
@@ -185,6 +199,7 @@ def load_schema_from_disk():
                 data["mappings"], join["select_sql"], join["resource_id"],
                 table_name=data.get("table_name", "joined"),
                 entity_column=data.get("entity_column"),
+                export_text=join.get("export_text"),
             )
         else:
             set_active_mapping(
@@ -199,11 +214,12 @@ def load_schema_from_disk():
 
 
 def clear_schema():
-    global _active_mapping, _active_model, _active_table_name, _entity_column
+    global _active_mapping, _active_model, _active_table_name, _entity_column, _active_export_text
     _active_mapping = None
     _active_model = None
     _active_table_name = None
     _entity_column = None
+    _active_export_text = None
     DynamicBase.metadata.clear()
     _SCHEMA_FILE.unlink(missing_ok=True)
     logger.info("Schema cleared")

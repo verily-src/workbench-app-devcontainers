@@ -30,7 +30,7 @@ CANNOT_CONNECT_MESSAGE = (
 )
 
 DYNAMIC_MODEL_STATE_NAMES = [
-    "_active_mapping", "_active_model", "_active_table_name", "_entity_column",
+    "_active_mapping", "_active_model", "_active_table_name", "_entity_column", "_active_export_text",
 ]
 
 
@@ -487,3 +487,68 @@ def test_search_endpoint_does_not_change_omop_tables(omop_app, omop_database):
 
 def test_search_endpoint_works_for_read_only_user(omop_app_as_reader):
     assert search_concepts_endpoint() == METFORMIN_RESULTS
+
+
+# ---- the SQL download (AC58, AC59, AC60, AC62) ----
+
+
+def download_sql():
+    """Call the download endpoint and return the SQL text."""
+    response = main.get_omop_cohort_sql()
+    assert response.media_type == "text/plain"
+    assert response.headers["content-disposition"] == 'attachment; filename="cohort.sql"'
+    return response.body.decode()
+
+
+def test_sql_download_gives_the_sql_of_the_active_cohort(omop_app):
+    request_cohort(diabetes_and_metformin_spec())
+    sql = download_sql()
+    assert "FROM \"omop\".\"person\" p" in sql
+    assert "201826" in sql
+
+
+def test_sql_download_starts_with_a_header_naming_each_rule(omop_app):
+    request_cohort(make_spec(("condition", [201826], False), ("drug", [40000001, 40000002], True)))
+    header = download_sql().split("SELECT")[0]
+    assert "-- Rule 1: Has condition, concept IDs 201826\n" in header
+    assert "-- Rule 2: Does not have drug, concept IDs 40000001, 40000002\n" in header
+    assert "not included" in header
+    assert all(line.startswith("--") for line in header.strip().splitlines())
+
+
+def test_sql_download_header_shows_a_value_range(omop_app):
+    rule = {"domain": "measurement", "concept_ids": [4200001], "exclude": False, "value_min": 5.0, "value_max": 7.0}
+    request_cohort({"schema": "omop", "criteria": [rule]})
+    assert "result from 5.0 to 7.0" in download_sql()
+
+
+def test_sql_download_gives_a_plain_message_when_no_cohort_is_active(omop_app):
+    with pytest.raises(HTTPException) as error:
+        main.get_omop_cohort_sql()
+    assert error.value.status_code == 400
+    assert error.value.detail == "Click Find people first, then download the SQL."
+
+
+def test_sql_download_follows_the_newest_cohort(omop_app):
+    request_cohort(make_spec(("condition", [201826], False)))
+    request_cohort(make_spec(("drug", [40000001], False)))
+    assert "Has drug" in download_sql()
+    assert "Has condition" not in download_sql()
+
+
+def test_sql_download_survives_an_app_restart(omop_app, monkeypatch):
+    request_cohort(diabetes_and_metformin_spec())
+    before = download_sql()
+    for name in DYNAMIC_MODEL_STATE_NAMES:
+        monkeypatch.setattr(dynamic_model, name, None)
+
+    dynamic_model.load_schema_from_disk()
+
+    assert download_sql() == before
+
+
+def test_downloaded_sql_runs_on_its_own_and_finds_the_same_people(omop_app, omop_database):
+    request_cohort(diabetes_and_metformin_spec())
+    with psycopg.connect(omop_database) as connection:
+        rows = connection.execute(download_sql()).fetchall()
+    assert sorted(row[1] for row in rows) == [1, 2]

@@ -13,6 +13,7 @@ from dynamic_model import set_active_join_mapping
 from omop_concept_search import search_concepts
 from omop_criteria import (
     OmopSpecError,
+    build_exported_sql,
     build_person_list_sql,
     check_domain_name,
     check_schema_name,
@@ -79,6 +80,7 @@ def activate_omop_cohort(resource_id, spec):
         resource_id,
         table_name=f"omop:{clean_spec['schema']}",
         entity_column="person_id",
+        export_text=build_exported_sql(clean_spec),
     )
     return people_count
 

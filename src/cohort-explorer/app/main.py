@@ -11,14 +11,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import BigInteger, Float, cast, distinct, func, select
 from sqlalchemy.orm import Session
 
 from cohorts import cohort_exists, delete_cohort, get_cohort, init_cohorts, list_cohorts, save_cohort
 from db import are_tables_ready, get_active_resource_id, get_cached_tables, get_db, get_sqlite_engine, list_aurora_resources, list_s3_folders, set_active_resource, warm_resource_cache
-from dynamic_model import DynamicBase, TEXT_STORAGE_TYPES, clear_schema, get_active_mapping, get_active_model, get_all_columns, get_categorical_filters, get_entity_column, get_mapping_for_column, get_pk_name, get_range_filters, load_schema_from_disk, set_active_join_mapping, set_active_mapping
+from dynamic_model import DynamicBase, TEXT_STORAGE_TYPES, clear_schema, get_active_export_text, get_active_mapping, get_active_model, get_all_columns, get_categorical_filters, get_entity_column, get_mapping_for_column, get_pk_name, get_range_filters, load_schema_from_disk, set_active_join_mapping, set_active_mapping
 from joins import JoinError, JoinStep, build_select, row_growth_preview, validate_join
 from models import Base, Sample
 from omop_cohort import activate_omop_cohort, find_omop_concepts
@@ -510,6 +510,21 @@ def create_omop_cohort(body: dict) -> dict:
     except OmopSpecError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     return {"count": people_count}
+
+
+NO_OMOP_COHORT_MESSAGE = "Click Find people first, then download the SQL."
+
+
+@app.get("/api/omop/cohort/sql")
+def get_omop_cohort_sql() -> PlainTextResponse:
+    """Return the SQL of the active OMOP cohort as a downloadable text file."""
+    export_text = get_active_export_text()
+    if export_text is None:
+        raise HTTPException(status_code=400, detail=NO_OMOP_COHORT_MESSAGE)
+    return PlainTextResponse(
+        export_text,
+        headers={"Content-Disposition": 'attachment; filename="cohort.sql"'},
+    )
 
 
 @app.get("/api/omop/concepts")

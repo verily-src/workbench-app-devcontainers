@@ -1,0 +1,12 @@
+{
+  "packages": {
+    "features/src/wb-mcp-server": {
+      "release-type": "simple",
+      "package-name": "wb-mcp-server",
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        { "type": "json", "path": "devcontainer-feature.json", "jsonpath": "$.version" }
+      ]
+    }
+  }
+}

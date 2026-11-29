@@ -93,7 +93,9 @@ in its tools:
 
 - The reply and thinking budgets its author runs Nemotron with (32,768 and 16,384 tokens)
   where the context holds them, and smaller ones on a 65,536-token server.
-- At most 6 commands per edit call, the cap every model ran under in the author's comparison.
+- On the app's Nemotron server, `start-server.sh` then sets the model's own medium reasoning effort
+  (`medium_effort` beside `enable_thinking`) and at most 12 commands per edit call: together they
+  about halve the designer's time to a lock. On Gemini, at most 6 commands per edit call.
 - With `COHORT_DESIGNER_PROVIDER=gemini` (the AI Research Assistant sets it when it serves Gemini),
   the designer's own Gemini provider on Vertex AI in the workspace's project, in place of the local
   server, in `COHORT_DESIGNER_REGION` (default `global`). That provider shapes the tool schemas

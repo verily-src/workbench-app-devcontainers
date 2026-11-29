@@ -105,6 +105,16 @@ fi
   \${COHORT_DESIGNER_PROVIDER:+--provider "\${COHORT_DESIGNER_PROVIDER}"} \\
   \${COHORT_DESIGNER_REGION:+--region "\${COHORT_DESIGNER_REGION}"}
 
+# On the app's Nemotron server (a config with enable_thinking): the model's own medium reasoning
+# effort, and up to 12 commands per edit call. Together they halved the designer's time to a lock
+# on the booth's starter (about 260 s to 130 s, three runs each); either alone was slower or less
+# reliable. The Gemini provider's config has neither key and is left as written.
+if grep -q '^ *enable_thinking: true\$' "\${STATE}/config.yaml"; then
+  sed -i -e '/^ *medium_effort:/d' \\
+    -e 's/^\( *\)enable_thinking: true\$/\1enable_thinking: true\n\1medium_effort: true/' \\
+    -e 's/^max_commands_per_call: .*/max_commands_per_call: 12/' "\${STATE}/config.yaml"
+fi
+
 # The host names the sandbox calls the server by, beside loopback.
 cd "\${STATE}"
 COHORT_DESIGNER_MODEL_KEY="\${COHORT_DESIGNER_MODEL_KEY:-none}" \\

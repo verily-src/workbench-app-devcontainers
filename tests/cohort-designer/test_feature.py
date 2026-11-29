@@ -280,6 +280,30 @@ class AppTests(unittest.TestCase):
         self.assertRegex(start, r"--preserve-env=[A-Z_,]*COHORT_DESIGNER_DATASETS[A-Z_,]* \\\n +env VLLM_MODEL=")
         self.assertIn('\\${COHORT_DESIGNER_DATASETS:+--datasets "\\${COHORT_DESIGNER_DATASETS}"}', (FEATURE / "install.sh").read_text())
 
+    def test_on_nemotron_the_designer_runs_at_medium_effort_with_12_commands_per_edit(self):
+        """start-server.sh edits the config make-config wrote: medium_effort beside enable_thinking
+        and a cap of 12, once however often it runs; a Gemini config is left as written."""
+        install = (FEATURE / "install.sh").read_text()
+        start = install[install.index('cat > "${INSTALL_DIR}/start-server.sh" <<START'):]
+        start = start[:start.index("\nSTART\n")]
+        # The heredoc is unquoted: its escapes are bash's, undone here as bash undoes them.
+        snippet = start[start.index("if grep -q '^ *enable_thinking"):]
+        snippet = snippet[:snippet.index("\nfi\n") + 3].replace("\\$", "$").replace("\\\\", "\\")
+        nemotron = ("provider: openai_compatible\nsampling:\n  chat_template_kwargs:\n    enable_thinking: true\n"
+                    "  repetition_penalty: 1.0\nmax_commands_per_call: 6\n")
+        gemini = "provider: gemini\nmodel: g\nmax_commands_per_call: 6\n"
+        with tempfile.TemporaryDirectory() as state:
+            config = Path(state) / "config.yaml"
+            config.write_text(nemotron)
+            for _ in range(2):
+                subprocess.run(["bash", "-c", snippet], env={**os.environ, "STATE": state}, check=True)
+            edited = yaml.safe_load(config.read_text())
+            self.assertEqual(edited["sampling"]["chat_template_kwargs"], {"enable_thinking": True, "medium_effort": True})
+            self.assertEqual(edited["max_commands_per_call"], 12)
+            config.write_text(gemini)
+            subprocess.run(["bash", "-c", snippet], env={**os.environ, "STATE": state}, check=True)
+            self.assertEqual(config.read_text(), gemini)
+
     def test_the_designer_starts_after_the_model_as_the_user(self):
         start = (APP / "start-services.sh").read_text()
         self.assertLess(start.index("/opt/vllm-model/start-vllm.sh"), start.index("/opt/cohort-designer/start-server.sh"))

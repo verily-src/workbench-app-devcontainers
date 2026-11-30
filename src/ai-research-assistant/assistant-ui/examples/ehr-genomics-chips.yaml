@@ -90,7 +90,7 @@ starters:
       full, every sentence, and nothing else. Do not call any tools.
 
       Researchers using Verily's Pre platform will be able to leverage NVIDIA's AI libraries and
-      frameworks, including OpenShell, CUDA-X, Nemotron, Kumo, NeMo, Parabricks, RAPIDS, and
+      frameworks, including OpenShell, CUDA-X, Nemotron, Kumo, NeMo, Parabricks, CUDA-X Libraries, and
       modern GPUs such as B200s. With those tools, researchers can run large scale genomics and
       data analysis faster, iterate with confidence, and move promising precision health
       innovations to deployment.

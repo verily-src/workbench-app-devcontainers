@@ -363,27 +363,31 @@ def tenth_summary(scores: pd.DataFrame, target: str, labels_known: bool) -> dict
             "rate_in_the_rest": privacy.rate(int(rest.sum()), len(rest)) if len(rest) else "-"}
 
 
-def genotype_comparison_table(population: str, outcome: str, at_risk, runs: dict) -> str:
-    """Two forecasts on the same people side by side: from the health records alone and with a
-    genotype table too."""
-    a, b = runs["health_records_only"], runs["with_genotypes"]
-    lines = [f"**The same {_fmt(at_risk)} people, forecast twice: {_cell(outcome)}.**", "",
-             "| | Health records only | Health records + genotypes |", "|---|---|---|"]
+def _within(days: int) -> str:
+    return {365: "12 months", 730: "2 years", 1095: "3 years"}.get(int(days), f"{int(days)} days")
+
+
+def forecast_table(outcome: str, horizon_days: int, people: str, at_risk, columns: dict) -> str:
+    """One or more forecasts of the same people as one plain table, a column each
+    ({"Health records": run, ...}; a run has ``observed`` and ``highest_risk_tenth``)."""
+    within = _within(horizon_days)
+    lines = [f"**{_cell(outcome)} within {within}: {_fmt(at_risk)} {_cell(people)}.**", "",
+             "| | " + " | ".join(_cell(c) for c in columns) + " |", "|---|" + "---:|" * len(columns)]
+
+    def row(label, cell):
+        lines.append(f"| {label} | " + " | ".join(cell(r) for r in columns.values()) + " |")
 
     def auroc(r):
         o = r["observed"]
         return f"{o['auroc']:.3f}" if isinstance(o, dict) and o.get("auroc") is not None else "-"
-    lines.append(f"| Accuracy (AUROC) | {auroc(a)} | {auroc(b)} |")
-    ta, tb = a["highest_risk_tenth"], b["highest_risk_tenth"]
-    if "cases" in ta and "cases" in tb:
-        lines.append(f"| Cases in the highest-risk tenth | {ta['cases_in_it']} of {ta['cases']} | {tb['cases_in_it']} of {tb['cases']} |")
-        lines.append(f"| Rate in the highest-risk tenth vs the rest | {ta['rate']} vs {ta['rate_in_the_rest']} | "
-                     f"{tb['rate']} vs {tb['rate_in_the_rest']} |")
-    rows_b = {r["characteristic"]: r for r in b["genotypes"]}
-    for r in a["genotypes"]:
-        other = rows_b.get(r["characteristic"])
-        label = r["characteristic"].split(": ", 1)[-1]
-        label = label[:1].upper() + label[1:]
-        lines.append(f"| {_cell(label)}: highest-risk tenth vs the rest | {r['top_10pct']} vs {r['rest']} | "
-                     + (f"{other['top_10pct']} vs {other['rest']} |" if other else "- |"))
+
+    def tenth(r):
+        t = r["highest_risk_tenth"]
+        return f"{_fmt(t['cases_in_it'])} of {_fmt(t['cases'])}" if "cases" in t else "-"
+    if all("cases" in r["highest_risk_tenth"] for r in columns.values()):
+        row(f"Diagnosed within {within}", lambda r: _fmt(r["highest_risk_tenth"]["cases"]))
+        row("Caught in Kumo's top-10% risk list", tenth)
+        row("Accuracy score (0.5 = chance, 1 = perfect)", auroc)
+    else:
+        row("Diagnosed", lambda r: f"not known yet: the {within} run past the end of the data")
     return "\n".join(lines)

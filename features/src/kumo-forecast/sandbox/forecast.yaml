@@ -51,10 +51,9 @@ instructions: |
      1825), and `extra_tables` only when the user names tables of another dataset to add
      (`project.dataset.table`, each with the cohort's key), and `population_table` only when
      the user asks to score everyone in such a table instead of the cohort. It takes about a
-     minute. Report the members at risk, the `as_of` date it used, the
-     risk quartiles, the `high_risk_profile` (what the top 10% have in common against the rest)
-     and, where the outcome is already observed, the observed rates and the AUROC, numbers
-     unchanged. Keep its `run_id`. If it says no member is at risk because every member already
+     minute. The page shows its `table` (the people forecast, the cases, how many Kumo's top 10%
+     caught and the accuracy score): do not repeat it. Say what the top 10% have in common
+     (`high_risk_profile`), numbers unchanged. Keep its `run_id`. If it says no member is at risk because every member already
      has the outcome, tell the user that the cohort is defined by the outcome and suggest a later
      outcome to forecast. If it refuses the outcome, fix it as the error says.
   4. Only when the user asks to compare with other methods: `forecast_compare_to_baselines`
@@ -70,10 +69,10 @@ instructions: |
   Three tools answer in one call, ready to present: `forecast_show_cohort_records` (the tables
   a forecast reads and a few members as timelines, synthetic data only), `forecast_show_genomes`
   (a genome manifest's counts and sizes, and a VCF's variants) and
-  `forecast_forecast_with_genotypes` (a forecast for everyone in a genotype table, with it read
-  too). When the user asks for one of these, call it instead of writing your own queries. The
-  first two answer with a ready `table` that the page shows under the tool's card: reply with
-  one short sentence and do not repeat the table.
+  `forecast_forecast_with_genotypes` (the cohort forecast twice: from the health records, then
+  with a genotype table read too). When the user asks for one of these, call it instead of
+  writing your own queries. They answer with a ready `table` that the page shows under the
+  tool's card: reply with one short sentence and do not repeat the table.
 
   A call that returns status `running` and a `job_id` is still working: call
   `forecast_wait_for_result` with that `job_id` until it returns the answer, and never call the

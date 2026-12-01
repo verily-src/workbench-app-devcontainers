@@ -2,7 +2,7 @@
 # omop_cdr_v2, with linked whole genomes in genomics_v2) and the registered sarek workflow
 # nf-core-sarek-3-11-0. One story: a cohort of adults with type 2 diabetes (with the records Kumo
 # reads), a Kumo forecast of kidney disease among them, their genomes and Parabricks on them, and
-# the forecast again with their APOL1 genotypes; a
+# the same forecast again with their APOL1 genotypes read too; a
 # question about Workbench, answered from its documentation; two Verily Pre questions answered from
 # approved text (each chip's source); and two calls OpenShell blocks.
 # The prompts name the codes, tables and files a step needs, so the agent does not search for
@@ -15,7 +15,7 @@
 # appear once the assistant has answered. A chip with a feature (features.yaml) appears only for
 # a person who has that feature.
 # To use it, set ASSISTANT_DEMO to /opt/assistant-ui/examples/ehr-genomics-chips.yaml (README.md, "Chips").
-# replays: recorded runs of every chip, which the page's backup switch plays instead of asking the
+# replays: recorded runs of every chip, which the page's instant replay switch plays instead of asking the
 # assistant (README.md, "Recorded runs"). They hold the workspace's data, so they are kept in its
 # output bucket and copied to /ara at start (ASSISTANT_REPLAYS_FROM in docker-compose.yaml). Record
 # them again after changing a chip's prompt.
@@ -111,8 +111,8 @@ next_steps:
       disease stage 3 within 12 months of 2024-12-01: call forecast_forecast_risk once, with
       outcome {"table": "condition_occurrence", "where": [{"column": "condition_concept_id",
       "op": "in", "value": [443597]}]} and as_of 2024-12-01, reading all of the dataset's tables
-      (no tables argument; get_cohort_info is not needed). Then, in three short sentences, tell
-      me how accurate the forecast was and what the highest-risk members have in common.
+      (no tables argument; get_cohort_info is not needed). The page shows its table, so do not
+      repeat it: in one short sentence, tell me what the highest-risk members have in common.
   - label: Call variants with Parabricks
     feature: workflow_runs
     hint: Their genomes, and GPU analysis started from chat
@@ -135,14 +135,14 @@ next_steps:
       anyone's person_id.
   - label: Add genomes to the forecast
     feature: kumo_forecast
-    hint: Health records alone vs with their genotypes
+    hint: The same forecast, with and without their genotypes
     prompt: >
       Call forecast_forecast_with_genotypes once, with genotype_table the genomic_results
       dataset's apol1_genotypes table (project.dataset.table), to forecast chronic kidney disease
       stage 3 (condition concept 443597 in condition_occurrence) within 12 months of 2024-12-01
-      for everyone with a genome, from the health records alone and with their APOL1 genotypes.
-      The page shows the comparison table, so do not repeat it: in two short sentences, tell me
-      what adding the genotypes changed, numbers as given. Describe APOL1 only as a measured gene
+      for this cohort's members, from the health records alone and with their APOL1 genotypes.
+      The page shows the comparison table, so do not repeat it: in one short sentence, state its
+      numbers as given, without judging the difference. Describe APOL1 only as a measured gene
       variant linked to kidney disease; do not mention race, ancestry or population groups.
   - label: Look up APOL1 research on PubMed
     hint: OpenShell blocks the call

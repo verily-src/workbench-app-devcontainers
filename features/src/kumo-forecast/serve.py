@@ -121,9 +121,10 @@ async def forecast_risk(outcome: dict, as_of: str | None = None, horizon_days: i
     conditions must all hold (a lab: the concept, then "value_as_number" "<" 60); no conditions means
     any row (a death). "time_column" overrides the column that dates the rows. as_of defaults to
     the data end less horizon_days, so the outcome can be checked; the answer says the date used.
-    Returns a run_id for compare_to_baselines and select_highest_risk, risk quartiles, what the top
-    10% have in common against the rest (high_risk_profile), the tables read, and where the outcome
-    is already observed, the observed rates and the AUROC. Takes about a minute (longer the first
+    Returns a run_id for compare_to_baselines and select_highest_risk, a ready table the page draws
+    (where the outcome is already observed: the cases, how many Kumo's top 10% caught and the
+    AUROC), what the top 10% have in common against the rest (high_risk_profile) and the tables
+    read. Takes about a minute (longer the first
     time a dataset is read, or without a GPU): past 50 seconds it returns a job_id for
     wait_for_result. tables: the dataset's tables to read (choose from get_cohort_info's tables);
     each must have the cohort's key. Default: all of them. extra_tables: tables of other datasets to
@@ -166,12 +167,12 @@ async def show_genomes(manifest_table: str, vcf_url: str | None = None, regions:
 async def forecast_with_genotypes(genotype_table: str, outcome: dict, as_of: str | None = None,
                                   horizon_days: int = 365, cda_session_id: str = "latest",
                                   lock_version: int | None = None) -> dict:
-    """Forecast for everyone in genotype_table ("project.dataset.table", one row per person with
-    the cohort's key and their genotypes) twice, on the same people: from the health records
-    alone, then with the genotype table read beside them. outcome, as_of and horizon_days as for
-    forecast_risk. Answers with a ready table the page draws (both runs side by side: accuracy,
-    the cases the highest-risk tenth holds, each genotype's share in that tenth against the rest)
-    and the same numbers. One call does it all: do not call forecast_risk for this."""
+    """Forecast for the locked cohort's members twice, on the same people: from the health records
+    alone, then with genotype_table ("project.dataset.table", one row per person with the cohort's
+    key and their genotypes) read beside them. outcome, as_of and horizon_days as for
+    forecast_risk. Answers with a ready table the page draws (both runs side by side: the cases,
+    how many Kumo's top 10% caught and the AUROC) and the same numbers. One call does it all: do
+    not call forecast_risk for this."""
     return await _waited("forecast_with_genotypes", SERVICE.forecast_with_genotypes, genotype_table, outcome,
                          as_of, horizon_days, cda_session_id, lock_version)
 

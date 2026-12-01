@@ -282,7 +282,6 @@ class Service:
                "learned_from": (f"{self.estimators} x {_number(privacy.count(r['context_rows']))} labeled histories "
                                 f"({_number(privacy.count_of(r['context_positives'], r['context_rows']))} with the outcome) "
                                 f"from the whole dataset before {when.date()}"),
-               "risk_quartiles": _quartiles(s, r["labels_known"]),
                "high_risk_profile": profile,
                "scores_note": "Scores rank members by risk. The labeled histories are enriched with the outcome "
                               "(up to a quarter), so a score is not a calibrated probability; the observed rates are.",
@@ -295,6 +294,14 @@ class Service:
                                "rate": privacy.rate(int(y.sum()), len(y)), "auroc": auroc(y, sc)}
         else:
             out["observed"] = "not yet: the outcome window runs past the end of the data"
+        out["highest_risk_tenth"] = views.tenth_summary(s, TARGET, r["labels_known"])
+        out["outcome_name"] = o.name(ds.names)
+        out["people"] = (f"people in {population_table.split('.')[-1]}" if population_table
+                         else "members of this cohort at risk")
+        out["table"] = views.forecast_table(out["outcome_name"], int(horizon_days), out["people"],
+                                            out["members_at_risk"], {"Health records": out})
+        out["note"] = ("The page shows `table` under the tool's card: do not repeat its numbers. Reply in one "
+                       "short sentence on what the highest-risk members have in common (high_risk_profile).")
         return out
 
     def cohort_records(self, session_id: str = "latest", version: int | None = None, patients: int = 2) -> dict:
@@ -391,37 +398,22 @@ class Service:
     def forecast_with_genotypes(self, genotype_table: str, outcome: dict | None = None, as_of: str | None = None,
                                 horizon_days: int = 365, session_id: str = "latest",
                                 version: int | None = None) -> dict:
-        """``forecast`` for everyone in ``genotype_table`` twice, on the same people: from the health
-        records alone, then with the genotype table read as well. Answered with both runs side by
-        side (accuracy, the cases the highest-risk tenth holds, and how each genotype is shared in
-        that tenth against the rest), as a ready table and as numbers."""
-        alone = self.forecast(outcome, session_id, as_of, horizon_days, version, None, None, None, genotype_table)
-        both = self.forecast(outcome, session_id, as_of, horizon_days, version, None, None,
-                             [genotype_table], genotype_table)
-        project, dataset, name = EXTRA_TABLE.match(str(genotype_table).strip()).groups()
-        from .profile import high_risk_profile
-        with self._lock:
-            pop = self._locked(session_id, version)
-            read, chosen = self._with_extra(pop, None, [genotype_table])
-            built, _ = self.graph(read, pop.key_data_column, pop.billing_project, None, chosen)   # cached by the run
-            columns = {c for s in built.schemas.values()
-                       if s.get("source") == f"{project}.{dataset}" and s.get("table") == name for c, _ in s["columns"]}
-            runs = {}
-            for label, out in (("health_records_only", alone), ("with_genotypes", both)):
-                scores, meta = self._load(out["run_id"])
-                # Profiled on the graph with the genotype table, so the records-only run's highest-risk
-                # tenth is described by the same genotype columns.
-                profile = high_risk_profile(built, scores, pd.Timestamp(meta["as_of"]))
-                runs[label] = {"run_id": out["run_id"], "observed": out["observed"],
-                               "highest_risk_tenth": views.tenth_summary(scores, TARGET, meta["labels_known"]),
-                               "genotypes": [r for r in profile if r["characteristic"].split(":")[0] in columns]}
-        return {"table": views.genotype_comparison_table(both["cohort"], both["outcome"], both["members_at_risk"], runs),
-                "population": both["cohort"], "outcome": both["outcome"], "as_of": both["as_of"],
+        """``forecast`` for the locked cohort twice, on the same members: from the health records
+        alone, then with ``genotype_table`` read as one more table (members without a genome have no
+        rows in it). Answered with both side by side, as a ready table and as numbers."""
+        alone = self.forecast(outcome, session_id, as_of, horizon_days, version)
+        both = self.forecast(outcome, session_id, as_of, horizon_days, version, None, None, [genotype_table])
+        runs = {label: {k: out[k] for k in ("run_id", "observed", "highest_risk_tenth")}
+                for label, out in (("health_records_only", alone), ("with_genotypes", both))}
+        table = views.forecast_table(both["outcome_name"], int(horizon_days), both["people"], both["members_at_risk"],
+                                     {"Health records": runs["health_records_only"],
+                                      "Health records + genomes": runs["with_genotypes"]})
+        return {"table": table, "cohort": both["cohort"], "outcome": both["outcome"], "as_of": both["as_of"],
                 "members_at_risk": both["members_at_risk"], **runs, "model": both["model"],
-                "note": "The page shows the table under the tool's card: both forecasts on the same people, the "
-                        "first from the health records alone, the second with the genotype table read as one more "
-                        "table. Reply in two short sentences on what the comparison shows, numbers unchanged; do "
-                        "not repeat the table, and do not call a difference an improvement unless the table shows one."}
+                "note": "The page shows the table under the tool's card: the same cohort members forecast twice, "
+                        "from the health records alone and with the genotype table read too. Do not repeat the "
+                        "table. Reply in one short sentence that states its numbers as given, with no judgement "
+                        "of the difference."}
 
     def compare(self, run_id: str) -> dict:
         s, meta = self._load(run_id)
@@ -508,15 +500,3 @@ def _as_key(values: pd.Series, key_type: str | None) -> pd.Series:
     if key_type in schema.INTEGER_TYPES:
         return pd.to_numeric(values).astype("int64")
     return values.astype(str)
-
-
-def _quartiles(s: pd.DataFrame, known: bool) -> list[dict]:
-    q = pd.qcut(s.risk.rank(method="first"), 4, labels=["Q1 (lowest)", "Q2", "Q3", "Q4 (highest)"])
-    groups = [(str(label), grp) for label, grp in s.groupby(q, observed=True)]
-    rows = [{"quartile": label, "members": privacy.count(len(grp)),
-             "mean_score": round(float(grp.risk.mean()), 3)} for label, grp in groups]
-    if known:
-        rates = privacy.rates([(int(g[TARGET].astype(int).sum()), len(g)) for _, g in groups])
-        for row, r in zip(rows, rates):
-            row["observed_rate"] = r
-    return rows

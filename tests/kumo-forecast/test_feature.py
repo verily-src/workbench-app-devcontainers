@@ -1167,7 +1167,7 @@ class ViewTableTests(unittest.TestCase):
         self.assertIn("eGFR: 90 → 80", row)
         self.assertNotIn("1000", table)
 
-    def test_the_genotype_comparison_puts_both_runs_side_by_side(self):
+    def test_forecasts_are_one_plain_table_with_a_column_each(self):
         import os
         from unittest import mock
         try:
@@ -1180,18 +1180,19 @@ class ViewTableTests(unittest.TestCase):
             self.assertEqual((tenth["people"], tenth["cases_in_it"], tenth["cases"]), (2, 1, 2))
             self.assertEqual((tenth["rate"], tenth["rate_in_the_rest"]), ("50.0%", "5.6%"))
 
-        def run(auroc, top, two):
-            return {"observed": {"auroc": auroc}, "highest_risk_tenth": {"cases_in_it": top, "cases": 33, "rate": "9.5%",
-                                                                       "rate_in_the_rest": "0.2%"},
-                    "genotypes": [{"characteristic": "apol1_genotype: two APOL1 risk alleles", "top_10pct": two, "rest": "3.0%"}]}
-        lines = self.views.genotype_comparison_table("everyone in p.d.t", "CKD 3 within 365 days", 2834,
-                                                     {"health_records_only": run(0.957, 27, "8.1%"),
-                                                      "with_genotypes": run(0.959, 28, "9.5%")}).splitlines()
-        self.assertEqual(lines[0], "**The same 2,834 people, forecast twice: CKD 3 within 365 days.**")
-        for want in ("| | Health records only | Health records + genotypes |", "| Accuracy (AUROC) | 0.957 | 0.959 |",
-                     "| Cases in the highest-risk tenth | 27 of 33 | 28 of 33 |",
-                     "| Two APOL1 risk alleles: highest-risk tenth vs the rest | 8.1% vs 3.0% | 9.5% vs 3.0% |"):
-            self.assertIn(want, lines)
+        def run(auroc, top):
+            return {"observed": {"auroc": auroc}, "highest_risk_tenth": {"cases_in_it": top, "cases": 42}}
+        lines = self.views.forecast_table("Chronic kidney disease stage 3", 365, "members of this cohort at risk", 1575,
+                                          {"Health records": run(0.934, 27),
+                                           "Health records + genomes": run(0.935, 28)}).splitlines()
+        self.assertEqual(lines[0], "**Chronic kidney disease stage 3 within 12 months: 1,575 members of this cohort at risk.**")
+        self.assertEqual(lines[2:], ["| | Health records | Health records + genomes |", "|---|---:|---:|",
+                                     "| Diagnosed within 12 months | 42 | 42 |",
+                                     "| Caught in Kumo's top-10% risk list | 27 of 42 | 28 of 42 |",
+                                     "| Accuracy score (0.5 = chance, 1 = perfect) | 0.934 | 0.935 |"])
+        unknown = self.views.forecast_table("X", 730, "people", 10, {"Health records": {
+            "observed": "not yet", "highest_risk_tenth": {"people": 1}}})
+        self.assertIn("not known yet: the 2 years run past the end of the data", unknown)
 
     def test_lab_names_are_shortened_and_race_columns_are_not_listed(self):
         v = self.views
@@ -1446,38 +1447,20 @@ class ForecastAnswerTests(unittest.TestCase):
             out = self._forecast_with_labels(1000, 985)
         self.assertEqual(out["observed"]["members_with_the_outcome"], 985)
 
-    def test_two_risk_quartile_rates_are_bounds_when_one_is_masked(self):
-        # 800 members at risk, 200 a quartile; the highest-risk members come last
-        pd = self.pd
-        from kumo_forecast.dataset import TARGET
-        y = [0] * 800
-        for q, ev in enumerate((7, 40, 60, 90)):
-            for i in range(ev):
-                y[q * 200 + i] = 1
-        s = pd.DataFrame({"person_id": range(800), "risk": [i / 800 for i in range(800)],
-                          TARGET: [str(v) for v in y]})
-        rows = self.service._quartiles(s, True)
-        rates = [r["observed_rate"] for r in rows]
-        self.assertEqual([r["members"] for r in rows], [200] * 4)
-        self.assertEqual(rates[0], "<10.0%")
-        self.assertTrue(rates[1].startswith("<"))
-        self.assertGreaterEqual(sum(r.endswith("%") and r[0] in "<>" for r in rates), 2)
-        self.assertEqual(rates[2:], ["30.0%", "45.0%"])
-
-    def test_quartile_rates_are_exact_when_masking_is_off(self):
+    def test_the_forecast_answers_with_a_plain_table_and_no_quartiles(self):
         import os
         from unittest import mock
-        pd = self.pd
-        from kumo_forecast.dataset import TARGET
-        y = [0] * 800
-        for q, ev in enumerate((7, 40, 60, 90)):
-            for i in range(ev):
-                y[q * 200 + i] = 1
-        s = pd.DataFrame({"person_id": range(800), "risk": [i / 800 for i in range(800)],
-                          TARGET: [str(v) for v in y]})
         with mock.patch.dict(os.environ, {"KUMO_FORECAST_SMALL_CELL": "0"}):
-            rows = self.service._quartiles(s, True)
-        self.assertEqual([r["observed_rate"] for r in rows], ["3.5%", "20.0%", "30.0%", "45.0%"])
+            out = self._forecast_with_labels(1000, 30)
+        self.assertNotIn("risk_quartiles", out)
+        # The members with the outcome have the lowest scores here, so the top 10% catch none.
+        self.assertEqual(out["highest_risk_tenth"]["cases_in_it"], 0)
+        lines = out["table"].splitlines()
+        self.assertTrue(lines[0].endswith("within 12 months: 1,000 members of this cohort at risk.**"), lines[0])
+        for want in ("| | Health records |", "| Diagnosed within 12 months | 30 |",
+                     "| Caught in Kumo's top-10% risk list | 0 of 30 |"):
+            self.assertIn(want, lines)
+        self.assertTrue(any(l.startswith("| Accuracy score (0.5 = chance, 1 = perfect) | 0.") for l in lines))
 
     def _select(self, n, top_n):
         from unittest import mock

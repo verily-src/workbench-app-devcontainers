@@ -60,6 +60,15 @@ class Outcome:
         where = f" where {' and '.join(parts)}" if parts else ""
         return f"the first row of {self.table}{where}, dated by {self.time_column}"
 
+    def name(self, vocabulary: dict | None = None) -> str:
+        """A short name for a table title: the named codes of its first "in" condition
+        ("Chronic kidney disease stage 3"), else ``describe``."""
+        for c in self.conditions:
+            names = [(vocabulary or {}).get(str(v)) for v in c.value] if c.op == "in" else []
+            if names and all(names):
+                return ", ".join(names[:3]) + (" and related codes" if len(names) > 3 else "")
+        return self.describe(vocabulary)
+
 
 def _named(value, vocabulary: dict | None) -> str:
     name = (vocabulary or {}).get(str(value))

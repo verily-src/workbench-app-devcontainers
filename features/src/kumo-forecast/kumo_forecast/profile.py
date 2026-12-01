@@ -4,7 +4,7 @@ entities at risk, in aggregates only (masked counts and rates, medians), as of t
 Built by rule from the schema, for any dataset: for each static categorical column, the shares of
 its three most common values; for each split table, the median last value (None when fewer entities
 than the small-cell threshold have one); for each dated table with a code column, the eight codes
-most over-represented in the top 10%, as shares. Race and ethnicity columns are not described
+most over-represented in the top 10%, as shares. Race, ethnicity and ancestry columns are not described
 (``SENSITIVE``): a forecast's high-risk group is described by its clinical record.
 """
 from __future__ import annotations
@@ -19,7 +19,8 @@ from .dataset import Dataset
 COMMON_VALUES = 3
 OVER_REPRESENTED = 8
 MAX_DISTINCT = 50
-SENSITIVE = re.compile(r"(?:^|_)(?:race|ethnic)", re.IGNORECASE)
+# Race, ethnicity and ancestry (a genome manifest's source_population, superpopulation).
+SENSITIVE = re.compile(r"(?:^|_)(?:race|ethnic|ancestry|population|superpopulation)", re.IGNORECASE)
 
 
 def _share(mask: pd.Series) -> str:

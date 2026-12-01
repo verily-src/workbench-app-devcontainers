@@ -44,6 +44,9 @@ services:
       # One estimator for the booth: about 8 s faster per forecast on a T4 than the default 2,
       # for an AUROC of 0.922 instead of 0.934 on the kidney disease forecast.
       KUMO_FORECAST_ESTIMATORS: "1"
+      # The genotype table holds all 25,000 people: its graph needs more GPU memory than the
+      # default 5 GB cap (it ran out at 5 on a T4; 10 fits on the T4's 15 GB).
+      KUMO_FORECAST_GPU_GB: "10"
       # The booth's recorded runs, for the page's instant replay switch: <bucket resource>/<path> in the
       # workspace (start-services.sh copies them to /config/.ara/replays.json).
       ASSISTANT_REPLAYS_FROM: "output/booth-replays/ehr-genomics-replays.json"

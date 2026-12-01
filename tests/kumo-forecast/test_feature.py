@@ -1462,6 +1462,36 @@ class ForecastAnswerTests(unittest.TestCase):
             self.assertIn(want, lines)
         self.assertTrue(any(l.startswith("| Accuracy score (0.5 = chance, 1 = perfect) | 0.") for l in lines))
 
+    def test_the_genotype_step_reuses_the_forecast_steps_run(self):
+        import json, types
+        pd = self.pd
+        from kumo_forecast.dataset import TARGET
+        lc = types.SimpleNamespace(session_id="s", version=1, dataset="p.d")
+        self.svc._locked = lambda sid, v: lc
+        runs = self.svc.state / "runs"
+        scores = pd.DataFrame({"person_id": range(20), "risk": [i / 20 for i in range(20)],
+                               TARGET: ["1" if i >= 18 else "0" for i in range(20)]})
+        base = {"session_id": "s", "lock_version": 1, "outcome": CKD3, "as_of": "2024-12-01", "horizon_days": 365,
+                "dataset": "p.d", "tables": None, "population_table": None, "labels_known": True}
+        for run_id, meta in (("run-20261201-000001", base),
+                             ("run-20261201-000002", {**base, "dataset": "p.d,p.g", "tables": ["person", "g"]}),
+                             ("run-20261201-000003", {**base, "as_of": "2024-11-01"})):
+            scores.to_parquet(runs / f"{run_id}.parquet", index=False)
+            (runs / f"{run_id}.json").write_text(json.dumps({**meta, "run_id": run_id}))
+        got = self.svc._same_forecast(CKD3, "latest", "2024-12-01", 365, None)
+        self.assertEqual(got["run_id"], "run-20261201-000001")
+        self.assertEqual(got["observed"]["auroc"], 1.0)
+        self.assertEqual(got["highest_risk_tenth"]["people"], 2)
+        self.assertIsNone(self.svc._same_forecast(CKD3, "latest", "2024-10-01", 365, None))
+        self.assertIsNone(self.svc._same_forecast(CKD3, "latest", None, 365, None))
+
+    def test_ancestry_columns_are_not_described(self):
+        from kumo_forecast.profile import SENSITIVE
+        for name in ("race_concept_id", "ethnicity_source_value", "source_population", "superpopulation", "ancestry"):
+            self.assertTrue(SENSITIVE.search(name), name)
+        for name in ("apol1_genotype", "value_as_number", "source_dataset"):
+            self.assertFalse(SENSITIVE.search(name), name)
+
     def _select(self, n, top_n):
         from unittest import mock
         pd, s = self.pd, self.service

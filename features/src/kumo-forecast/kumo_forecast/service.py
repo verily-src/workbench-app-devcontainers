@@ -288,10 +288,7 @@ class Service:
                "tables_read": ds.tables_read(),
                "runtime": {"seconds": r["seconds"], "device": r["device"], "peak_gpu_gb": r["peak_gpu_gb"]}}
         if r["labels_known"]:
-            y, sc = s[TARGET].astype(int).to_numpy(), s.risk.to_numpy()
-            from .baselines import auroc
-            out["observed"] = {"members_with_the_outcome": privacy.count_of(int(y.sum()), len(y)),
-                               "rate": privacy.rate(int(y.sum()), len(y)), "auroc": auroc(y, sc)}
+            out["observed"] = _observed(s)
         else:
             out["observed"] = "not yet: the outcome window runs past the end of the data"
         out["highest_risk_tenth"] = views.tenth_summary(s, TARGET, r["labels_known"])
@@ -395,13 +392,37 @@ class Service:
                 [int(x) if str(x).isdigit() else str(x) for x in keys])]))
         return {r["k"]: views.SEX_BY_GENDER_CONCEPT.get(r["g"], "NA") for r in job.result()}
 
+    def _same_forecast(self, outcome, session_id, as_of, horizon_days, version) -> dict | None:
+        """The newest saved run of ``forecast`` on the health records alone for this lock, outcome,
+        as_of and window, as forecast_with_genotypes reports a run; None when there is none."""
+        if as_of is None:
+            return None
+        with self._lock:
+            pop = self._locked(session_id, version)
+        for meta_file in sorted((self.state / "runs").glob("run-*.json"), reverse=True):
+            try:
+                meta = json.loads(meta_file.read_text())
+            except (OSError, ValueError):
+                continue
+            if (meta.get("session_id") == pop.session_id and meta.get("lock_version") == pop.version
+                    and meta.get("outcome") == outcome and meta.get("as_of") == str(pd.Timestamp(as_of).date())
+                    and meta.get("horizon_days") == int(horizon_days) and meta.get("dataset") == pop.dataset
+                    and not meta.get("tables") and not meta.get("population_table") and meta.get("labels_known")):
+                scores, _ = self._load(meta["run_id"])
+                return {"run_id": meta["run_id"], "observed": _observed(scores),
+                        "highest_risk_tenth": views.tenth_summary(scores, TARGET, True)}
+        return None
+
     def forecast_with_genotypes(self, genotype_table: str, outcome: dict | None = None, as_of: str | None = None,
                                 horizon_days: int = 365, session_id: str = "latest",
                                 version: int | None = None) -> dict:
         """``forecast`` for the locked cohort twice, on the same members: from the health records
         alone, then with ``genotype_table`` read as one more table (members without a genome have no
-        rows in it). Answered with both side by side, as a ready table and as numbers."""
-        alone = self.forecast(outcome, session_id, as_of, horizon_days, version)
+        rows in it). Answered with both side by side, as a ready table and as numbers. The health
+        records column is the newest forecast_risk run of the same forecast where there is one, so
+        it shows the numbers the forecast step showed."""
+        alone = (self._same_forecast(outcome, session_id, as_of, horizon_days, version)
+                 or self.forecast(outcome, session_id, as_of, horizon_days, version))
         both = self.forecast(outcome, session_id, as_of, horizon_days, version, None, None, [genotype_table])
         runs = {label: {k: out[k] for k in ("run_id", "observed", "highest_risk_tenth")}
                 for label, out in (("health_records_only", alone), ("with_genotypes", both))}
@@ -493,6 +514,13 @@ def _gcs_read(url: str, limit: int = 200 * 1024 * 1024) -> bytes:
 def _number(n: int | str) -> str:
     """A count as ``privacy.count`` gives it, with thousands separators when it is shown."""
     return f"{n:,}" if isinstance(n, int) else n
+
+
+def _observed(s: pd.DataFrame) -> dict:
+    from .baselines import auroc
+    y, sc = s[TARGET].astype(int).to_numpy(), s.risk.to_numpy()
+    return {"members_with_the_outcome": privacy.count_of(int(y.sum()), len(y)),
+            "rate": privacy.rate(int(y.sum()), len(y)), "auroc": auroc(y, sc)}
 
 
 def _as_key(values: pd.Series, key_type: str | None) -> pd.Series:

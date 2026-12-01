@@ -5,7 +5,7 @@ This process serves the page and stands between it and OpenCode:
 
 - /            the page and its files (static/).
 - /api/config  the chips and the page's settings (demo.yaml and the environment).
-- /api/replay  the recorded runs the chips file names (replays:), for the page's backup switch.
+- /api/replay  the recorded runs the chips file names (replays:), for the page's instant replay switch.
 - /oc/<path>   OpenCode's HTTP API, only the calls the page makes (ALLOWED below).
 - /events      a websocket that relays OpenCode's event stream, one event per message.
                Workbench's proxy delivers a server-sent event stream only once it ends, and it

@@ -76,7 +76,7 @@ holds chips for a workspace with the EHR-and-genomes synthetic data; the image c
 
 A chips file can name recorded runs to fall back on when a live step is slow or fails:
 `replays: <file>.json`, relative to the chips file or absolute. When the file is there, the
-side panel shows a **Backup** switch, "Play recorded runs" (`?replay=1` in the page's URL turns
+side panel shows an **Instant replay** switch, "Play recorded runs instantly" (`?replay=1` in the page's URL turns
 it on). With it on, a chip sends nothing to the assistant: the page plays the recorded step
 whose prompt is the chip's (whitespace aside) in a few seconds, with the same tool cards,
 tables and text, and the header shows a **Recorded run** pill. Starters open a new recorded
@@ -94,7 +94,7 @@ python3 /opt/assistant-ui/record_replay.py --out /tmp/replays.json ses_A ses_B
 python3 /opt/assistant-ui/record_replay.py --out /tmp/replays.json --merge /tmp/replays.json ses_C
 ```
 
-Each step keeps its session and the time it was recorded: the Backup panel says how many steps
+Each step keeps its session and the time it was recorded: the Instant replay panel says how many steps
 there are and when they were recorded, and the **Recorded run** pill shows the step's time.
 Session ids are the ones OpenCode lists (`/oc/session`). Where two sessions have a step with the
 same prompt, the later one is kept; `--chips <chips file>` keeps only the steps whose prompt is

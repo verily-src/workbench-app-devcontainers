@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Record finished sessions as the page's backup replays (README.md, "Recorded runs").
+"""Record finished sessions as the page's instant replays (README.md, "Recorded runs").
 
 Reads each session's messages from OpenCode, cuts them into steps (a person's message and the
 assistant's answer up to the next one) and writes them as one JSON file the chips file names

@@ -160,7 +160,7 @@ body.chips-only #input, body.chips-only #send { display: none; }
 .gate h1 { font-size: 1.5rem; margin-bottom: 0.75rem; }
 .gate p { line-height: 1.5; color: var(--text-muted); }
 
-/* Recorded runs (the backup switch): the pill says the session shown is a recording. */
+/* Recorded runs (the instant replay switch): the pill says the session shown is a recording. */
 .pill-replay { background: var(--warn-tint); color: var(--text); border: 1px solid var(--warn-border); font-weight: 600; }
 .replay-box { margin-top: 1rem; }
 .replay-switch { display: flex; gap: 0.4rem; align-items: center; cursor: pointer; }

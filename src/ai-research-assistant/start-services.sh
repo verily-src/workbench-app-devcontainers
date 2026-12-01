@@ -160,7 +160,7 @@ start_assistant() {
   # The page's recorded runs (assistant-ui/README.md, "Recorded runs"), when ASSISTANT_REPLAYS_FROM
   # names one in a workspace bucket as <bucket resource>/<path>: copied beside the access state,
   # which the page's container reads as /ara. They hold the workspace's data, so they live in its
-  # bucket, not in the image. Best effort: without them the page has no backup switch.
+  # bucket, not in the image. Best effort: without them the page has no instant replay switch.
   if [[ -n "${ASSISTANT_REPLAYS_FROM:-}" ]]; then
     local bucket replays
     replays="$(dirname "${ACCESS_STATE}")/replays.json"
@@ -171,7 +171,7 @@ start_assistant() {
       chmod 644 "${replays}"
     else
       rm -f "${replays}.new"
-      echo "The recorded runs (${ASSISTANT_REPLAYS_FROM}) were not copied; the page has no backup switch." >&2
+      echo "The recorded runs (${ASSISTANT_REPLAYS_FROM}) were not copied; the page has no instant replay switch." >&2
     fi
   fi
 

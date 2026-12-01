@@ -27,7 +27,7 @@
     servers: {},             // MCP server name -> status
     busy: false,
     frame: 0,
-    // Recorded runs (the backup switch): steps by prompt, the timers of the step playing.
+    // Recorded runs (the instant replay switch): steps by prompt, the timers of the step playing.
     replay: { on: false, steps: null, timers: [], count: 0, finish: null },
   };
 
@@ -258,7 +258,7 @@
   }
 
   // ---- Recorded runs ----------------------------------------------------------------------
-  // With the backup switch on, a chip plays the recorded step whose prompt is the chip's
+  // With instant replay on, a chip plays the recorded step whose prompt is the chip's
   // (record_replay.py) into a session of the page's own, "replay-<n>", an id OpenCode never
   // sends, so its events leave it alone. Nothing is sent to OpenCode. Tool cards run, then
   // finish; text appears in pieces; the whole step takes a few seconds.
@@ -308,7 +308,7 @@
     var steps = state.replay.steps;
     if (!steps) return showError("The recorded runs are still loading. Try again in a moment.");
     var step = steps.get(normalize(text));
-    if (!step) return showError("There is no recording of this step. Turn the backup switch off to run it live.");
+    if (!step) return showError("There is no recording of this step. Turn instant replay off to run it live.");
     if (!isReplay(state.sid)) resetSession("replay-" + (++state.replay.count));
     $("replay-pill").textContent = "Recorded run" + (step.recorded_at ? " · " + when(step.recorded_at) : "");
     showError(""); setBusy(true);

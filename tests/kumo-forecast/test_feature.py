@@ -1190,6 +1190,11 @@ class ViewTableTests(unittest.TestCase):
                                      "| Diagnosed within 12 months | 42 | 42 |",
                                      "| Caught in Kumo's top-10% risk list | 27 of 42 | 28 of 42 |",
                                      "| Accuracy score (0.5 = chance, 1 = perfect) | 0.934 | 0.935 |"])
+        caught = self.views.forecast_table("Chronic kidney disease stage 3", 365, "members of this cohort at risk", 1575,
+                                           {"Health records": run(0.922, 28), "Health records + genomes": run(0.925, 30)},
+                                           caught_only=True).splitlines()
+        self.assertEqual(caught[2:], ["| | Health records | Health records + genomes |", "|---|---:|---:|",
+                                      "| Caught in Kumo's top-10% risk list | 28 of 42 (67%) | 30 of 42 (71%) |"])
         unknown = self.views.forecast_table("X", 730, "people", 10, {"Health records": {
             "observed": "not yet", "highest_risk_tenth": {"people": 1}}})
         self.assertIn("not known yet: the 2 years run past the end of the data", unknown)

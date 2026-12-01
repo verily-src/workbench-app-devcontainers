@@ -424,11 +424,13 @@ class Service:
         alone = (self._same_forecast(outcome, session_id, as_of, horizon_days, version)
                  or self.forecast(outcome, session_id, as_of, horizon_days, version))
         both = self.forecast(outcome, session_id, as_of, horizon_days, version, None, None, [genotype_table])
-        runs = {label: {k: out[k] for k in ("run_id", "observed", "highest_risk_tenth")}
+        # Only the cases caught in the top tenth: the accuracy score is left out of the table and
+        # the answer alike, so the reply states the numbers the page shows.
+        runs = {label: {"run_id": out["run_id"], "highest_risk_tenth": out["highest_risk_tenth"]}
                 for label, out in (("health_records_only", alone), ("with_genotypes", both))}
         table = views.forecast_table(both["outcome_name"], int(horizon_days), both["people"], both["members_at_risk"],
                                      {"Health records": runs["health_records_only"],
-                                      "Health records + genomes": runs["with_genotypes"]})
+                                      "Health records + genomes": runs["with_genotypes"]}, caught_only=True)
         return {"table": table, "cohort": both["cohort"], "outcome": both["outcome"], "as_of": both["as_of"],
                 "members_at_risk": both["members_at_risk"], **runs, "model": both["model"],
                 "note": "The page shows the table under the tool's card: the same cohort members forecast twice, "

@@ -367,9 +367,12 @@ def _within(days: int) -> str:
     return {365: "12 months", 730: "2 years", 1095: "3 years"}.get(int(days), f"{int(days)} days")
 
 
-def forecast_table(outcome: str, horizon_days: int, people: str, at_risk, columns: dict) -> str:
+def forecast_table(outcome: str, horizon_days: int, people: str, at_risk, columns: dict,
+                   caught_only: bool = False) -> str:
     """One or more forecasts of the same people as one plain table, a column each
-    ({"Health records": run, ...}; a run has ``observed`` and ``highest_risk_tenth``)."""
+    ({"Health records": run, ...}; a run has ``observed`` and ``highest_risk_tenth``).
+    ``caught_only`` keeps only the cases caught in the top tenth, with their share ("28 of 42
+    (67%)"): the one row where two forecasts of the same people differ in plain sight."""
     within = _within(horizon_days)
     lines = [f"**{_cell(outcome)} within {within}: {_fmt(at_risk)} {_cell(people)}.**", "",
              "| | " + " | ".join(_cell(c) for c in columns) + " |", "|---|" + "---:|" * len(columns)]
@@ -384,7 +387,14 @@ def forecast_table(outcome: str, horizon_days: int, people: str, at_risk, column
     def tenth(r):
         t = r["highest_risk_tenth"]
         return f"{_fmt(t['cases_in_it'])} of {_fmt(t['cases'])}" if "cases" in t else "-"
-    if all("cases" in r["highest_risk_tenth"] for r in columns.values()):
+
+    def share(r):
+        t = r["highest_risk_tenth"]
+        whole = isinstance(t.get("cases_in_it"), int) and isinstance(t.get("cases"), int) and t["cases"] > 0
+        return tenth(r) + (f" ({round(100 * t['cases_in_it'] / t['cases'])}%)" if whole else "")
+    if caught_only and all("cases" in r["highest_risk_tenth"] for r in columns.values()):
+        row("Caught in Kumo's top-10% risk list", share)
+    elif all("cases" in r["highest_risk_tenth"] for r in columns.values()):
         row(f"Diagnosed within {within}", lambda r: _fmt(r["highest_risk_tenth"]["cases"]))
         row("Caught in Kumo's top-10% risk list", tenth)
         row("Accuracy score (0.5 = chance, 1 = perfect)", auroc)

@@ -1,4 +1,4 @@
-FROM lscr.io/linuxserver/code-server@sha256:ec8f01d91c93a5d615224a306914c3ea9190c6237f876383591bca676a24fa67
+FROM lscr.io/linuxserver/code-server@sha256:c92acedc80d6d313c55ec90940bd0075e12f0fb05c794707e047cd7d09bfeeb3
 
 ARG USER=abc
 ARG HOME=/config

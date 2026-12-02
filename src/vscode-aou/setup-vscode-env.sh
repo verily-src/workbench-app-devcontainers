@@ -21,6 +21,8 @@ readonly HOME_DIR="${2}"
 readonly ENV_DIR="/run/s6/container_environment"
 readonly SERVICE_DIR="/run/service/svc-code-server"
 
+# $HOME is meant to expand in the inner shell, so the single quotes are intentional.
+# shellcheck disable=SC2016
 runuser -u "${USER_NAME}" -- env HOME="${HOME_DIR}" \
   bash -c 'source "$HOME/load-env.sh"' || true
 

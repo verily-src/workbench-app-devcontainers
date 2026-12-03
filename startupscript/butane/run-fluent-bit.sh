@@ -91,9 +91,63 @@ case "${CLOUD}" in
         )
         ;;
 
+    azure)
+        shopt -s lastpipe
+
+        source /home/core/metadata-utils.sh
+
+        CONFIG=/etc/fluent-bit.conf
+        TEMPLATE=/etc/fluent-bit.conf.template
+        chmod 600 "${CONFIG}"
+
+        if [[ ! -f "${TEMPLATE}" ]]; then
+            cp "${CONFIG}" "${TEMPLATE}"
+        fi
+
+        refresh_credentials() {
+            local -
+            set -o allexport +o xtrace
+
+            # shellcheck disable=SC2034
+            get_vm_resource_credentials | jq -er '
+                .logs
+                | (.sasToken // empty) as $sas_token
+                | .resourceUri
+                | capture(
+                    "^https://(?<account>[^.]+)\\.blob\\.[^/]+/(?<container>[^/]+)(?<path>/.*)$"
+                  )
+                | [.account, .container, .path, $sas_token]
+                | @tsv
+            ' | read -r STORAGE_ACCOUNT STORAGE_CONTAINER STORAGE_PATH SAS_TOKEN || return 1
+
+            # shellcheck disable=SC2016
+            envsubst '${STORAGE_ACCOUNT} ${STORAGE_CONTAINER} ${STORAGE_PATH} ${SAS_TOKEN}' \
+                < "${TEMPLATE}" > "${CONFIG}"
+        }
+
+        refresh_credentials
+        last_config_hash=$(sha256sum < "${CONFIG}")
+        (
+            while sleep 60; do
+                if ! refresh_credentials ; then
+                    echo "Failed to refresh Fluent Bit credentials; retrying in 60 sec" >&2
+                else
+                    config_hash=$(sha256sum < "${CONFIG}")
+                    if [[ "${config_hash}" == "${last_config_hash}" ]]; then
+                        continue
+                    elif docker kill --signal=HUP fluent-bit; then
+                        last_config_hash="${config_hash}"
+                    else
+                        echo "Failed to reload Fluent Bit configuration; retrying in 60 sec" >&2
+                    fi
+                fi
+            done
+        ) &
+        ;;
+
     *)
         echo "Error: Invalid cloud provider '${CLOUD}'"
-        echo "Supported values: gcp, aws"
+        echo "Supported values: gcp, aws, azure"
         exit 1
         ;;
 esac

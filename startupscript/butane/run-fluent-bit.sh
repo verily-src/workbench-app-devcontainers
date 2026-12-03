@@ -125,19 +125,18 @@ case "${CLOUD}" in
                 < "${TEMPLATE}" > "${CONFIG}"
         }
 
-        get_config_sha() {
-            sha256sum < "${CONFIG}"
-        }
-
         refresh_credentials
-        last_config_sha=$(get_config_sha)
+        last_config_hash=$(sha256sum < "${CONFIG}")
         (
             while sleep 60; do
                 if ! refresh_credentials ; then
                     echo "Failed to refresh Fluent Bit credentials; retrying in 60 sec" >&2
-                elif [[ "$(get_config_sha)" != "${last_config_sha}" ]]; then
-                    if docker kill --signal=HUP fluent-bit; then
-                        last_config_sha=$(get_config_sha)
+                else
+                    config_hash=$(sha256sum < "${CONFIG}")
+                    if [[ "${config_hash}" == "${last_config_hash}" ]]; then
+                        continue
+                    elif docker kill --signal=HUP fluent-bit; then
+                        last_config_hash="${config_hash}"
                     else
                         echo "Failed to reload Fluent Bit configuration; retrying in 60 sec" >&2
                     fi

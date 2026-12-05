@@ -70,6 +70,7 @@ teardown() {
 parse() {
     docker run --rm --pull never --network none \
         -v "$REPO_ROOT:/repo:ro" -v "$CORE:/home/core" \
+        -e GPU_PCI_DEVICES -e GPU_DRIVER_WAIT_SECONDS -e GPU_DRIVER_POLL_SECONDS \
         -e PATH=/home/core/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
         workbench-parser-test bash -ec '
             ln -sfn /repo /home/core/devcontainer
@@ -238,4 +239,55 @@ exercise_lifecycle() {
 
 @test "complete parser handles regular app first creation and restarts" {
     exercise_lifecycle r-analysis false
+}
+
+attach_nvidia_gpu() {
+    # A PCI device as sysfs lists it: NVIDIA vendor, 3D-controller class.
+    mkdir -p "$CORE/pci/0000:00:04.0"
+    printf '0x10de\n' > "$CORE/pci/0000:00:04.0/vendor"
+    printf '0x030200\n' > "$CORE/pci/0000:00:04.0/class"
+    export GPU_PCI_DEVICES=/home/core/pci GPU_DRIVER_POLL_SECONDS=1
+}
+
+prepare_app() {
+    cp "$REPO_ROOT/src/r-analysis/.devcontainer.json" "$CORE/app/.devcontainer.json"
+    cp "$REPO_ROOT/src/r-analysis/docker-compose.yaml" "$CORE/app/docker-compose.yaml"
+    printf 'primary-id\n' > "$CORE/container-id"
+}
+
+@test "an attached GPU whose driver loads late is waited for" {
+    prepare_app
+    attach_nvidia_gpu
+    export GPU_DRIVER_WAIT_SECONDS=30
+    # The driver appears while the parser is polling.
+    ( sleep 3; touch "$CORE/gpu" ) &
+    parse
+    wait
+    AIRLOCKED=false check_settings 1 67108864 7516192768
+    [ "$(sed -n 1p "$CORE/container-state")" = 'gpu=0' ]
+}
+
+@test "an attached GPU whose driver never loads fails without touching the app" {
+    prepare_app
+    attach_nvidia_gpu
+    export GPU_DRIVER_WAIT_SECONDS=2
+    printf '%s\n' 'gpu=0' 'shm-size=64m' 'mem-limit=7168m' > "$CORE/container-state"
+    run parse
+    [ "$status" -ne 0 ]
+    assert_no_call '^docker rm '
+    [ "$(cat "$CORE/container-id")" = primary-id ]
+    [ "$(sed -n 1p "$CORE/container-state")" = 'gpu=0' ]
+    grep -q 'driver did not load' "$CORE/published.json"
+}
+
+@test "a VM with no NVIDIA hardware does not wait for a driver" {
+    prepare_app
+    mkdir -p "$CORE/pci/0000:00:03.0"
+    printf '0x1af4\n' > "$CORE/pci/0000:00:03.0/vendor"
+    printf '0x020000\n' > "$CORE/pci/0000:00:03.0/class"
+    export GPU_PCI_DEVICES=/home/core/pci GPU_DRIVER_WAIT_SECONDS=600
+    SECONDS=0
+    parse
+    [ "$SECONDS" -lt 60 ]
+    AIRLOCKED=false check_settings 0 67108864 7516192768
 }

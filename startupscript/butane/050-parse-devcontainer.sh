@@ -67,13 +67,47 @@ replace_template_options() {
     fi
 }
 
+nvidia_gpu_attached() {
+    # True when the VM has an NVIDIA display or 3D controller on the PCI bus. Read from
+    # sysfs, which lists attached hardware whether or not its driver is loaded.
+    local device
+    for device in "${GPU_PCI_DEVICES:-/sys/bus/pci/devices}"/*; do
+        [[ -r "${device}/vendor" && -r "${device}/class" ]] || continue
+        if [[ "$(< "${device}/vendor")" == 0x10de && "$(< "${device}/class")" == 0x03* ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 detect_gpu() {
-    # Detect NVIDIA GPUs
+    # Returns 0 when NVIDIA GPUs are usable, 1 when the VM has none, and 2 when a GPU
+    # is attached but its driver did not come up in time.
+    #
+    # The driver is loaded by a separate boot service that can still be running when
+    # this script starts, for example on the first boot after a host OS update, when
+    # it is rebuilt for the new kernel. A failing nvidia-smi alone therefore does not
+    # mean the VM has no GPU: treating it that way recreates application-server
+    # without the GPU runtime on a VM that has, and is billed for, GPUs.
+    local waited=0
+    local -r limit="${GPU_DRIVER_WAIT_SECONDS:-600}" interval="${GPU_DRIVER_POLL_SECONDS:-10}"
+
     if nvidia-smi > /dev/null 2>&1; then
-        return 0  # GPU detected
-    else
-        return 1  # No GPU detected
+        return 0
     fi
+    if ! nvidia_gpu_attached; then
+        return 1
+    fi
+    echo "NVIDIA GPU attached but nvidia-smi is not ready; waiting up to ${limit}s for the driver" >&2
+    while (( waited < limit )); do
+        sleep "${interval}"
+        waited=$(( waited + interval ))
+        if nvidia-smi > /dev/null 2>&1; then
+            echo "NVIDIA driver ready after ${waited}s" >&2
+            return 0
+        fi
+    done
+    return 2
 }
 
 handle_container_state_changed() {
@@ -256,6 +290,14 @@ if [[ -f "${DEVCONTAINER_DOCKER_COMPOSE_PATH}" ]]; then
 fi
 
 gpu_exists=$(detect_gpu; echo $?)
+if [[ "${gpu_exists}" == "2" ]]; then
+    # Fail before container-state is written: continuing would record "no GPU", remove
+    # application-server, and leave the app reporting as running with no usable GPU.
+    readonly GPU_ERROR="An NVIDIA GPU is attached to this VM but its driver did not load. Try stopping and starting the app."
+    echo "ERROR: ${GPU_ERROR}" >&2
+    set_metadata "startup_script/message" "${GPU_ERROR}"
+    exit 1
+fi
 readonly JSONC_STRIP_COMMENTS=/home/core/jsoncStripComments.mjs
 APP_SERVICE=$("${JSONC_STRIP_COMMENTS}" < "${DEVCONTAINER_CONFIG_PATH}" |
     jq -r '.service')

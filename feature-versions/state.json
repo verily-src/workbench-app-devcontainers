@@ -36,22 +36,22 @@
   },
   "us-west2-docker.pkg.dev/shared-pub-buckets-94mvrf/workbench-artifacts/app-wondershaper": {
     "tag": "latest",
-    "installed": "sha256:ec9a44ec6bb717ff10930ffa71bb51bd33f2c19c2647002b514fde47f2463adc",
+    "installed": "sha256:8efbb49cd442f955e2271ddf9093f0dba6f05326533c36b49a141fe271cf9643",
     "filter": "src\\/.*\\/docker-compose.yaml"
   },
   "us-west2-docker.pkg.dev/shared-pub-buckets-94mvrf/workbench-artifacts/app-jupyter-extension-builder": {
     "tag": "latest",
-    "installed": "sha256:dcfd65b4a13704ef0e40484cb1a2d15e01e8e39b473097acebaf70ac7d5a1b8c",
+    "installed": "sha256:efb4cc2529a6d8a0cf6700477e1eaf1982054b9ef5f72fecd2e482b6d30af2a7",
     "filter": "src\\/.*\\/Dockerfile"
   },
   "us-west2-docker.pkg.dev/shared-pub-buckets-94mvrf/workbench-artifacts/app-aou-jupyter": {
     "tag": "latest",
-    "installed": "sha256:7a2e6e3010249ed858005ec645cd8840bf026a89dacc2cc3b3cde54f4463d4cb",
+    "installed": "sha256:f1f968bbfc953205edb95df176399fe2f3919e393c27ee96d9e486ec297211e5",
     "filter": "src\\/.*\\/Dockerfile"
   },
   "us-west2-docker.pkg.dev/shared-pub-buckets-94mvrf/workbench-artifacts/app-workbench-jupyter": {
     "tag": "latest",
-    "installed": "sha256:cc23dc0ddeec95bd1309275a68f3612a720e1d66dc03e5f0b1c2da93e185fe91",
+    "installed": "sha256:fb3989dad411e48afa276d47153a81195a5373195ad58f84452070a854cc922d",
     "filter": "src\\/.*\\/Dockerfile"
   },
   "ghcr.io/rocker-org/devcontainer/tidyverse": {
@@ -61,7 +61,7 @@
   },
   "lscr.io/linuxserver/code-server": {
     "tag": "latest",
-    "installed": "sha256:c92acedc80d6d313c55ec90940bd0075e12f0fb05c794707e047cd7d09bfeeb3",
+    "installed": "sha256:e4769159909a5e16b886cd9a04dbc31022adc69d87fe487a290b176403e657ab",
     "filter": "src\\/.*\\/(docker-compose\\.yaml|Dockerfile)"
   },
   "golang": {
@@ -101,12 +101,12 @@
   },
   "gcr.io/go-containerregistry/crane": {
     "tag": "latest",
-    "installed": "sha256:9f0aac085eddac0efccf4e75ad52602aa625b61def1117b727c58c2875633d1b",
+    "installed": "sha256:73527aa7a2a87503a7a3b7139f826ee6daf15a87c3344ea05228a38fbaa0883f",
     "filter": "startupscript\\/butane\\/prefetch-oci-features\\.sh"
   },
   "lscr.io/linuxserver/chromium": {
     "tag": "latest",
-    "installed": "sha256:03e51eb010a4c3ff93ae0440c5b5d22ff5ae0a3c2898e292cf4d0bcd1ef9088e",
+    "installed": "sha256:669d4cd25ce58f2b06be2fb6db9b2443d338e34f753ef7280b520bd6139727be",
     "filter": "src\\/browser-common\\/Dockerfile"
   }
 }

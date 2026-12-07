@@ -32,7 +32,7 @@ services:
     # TODO(PHP-87353): Add remotefuse back. See https://github.com/verily-src/workbench-app-devcontainers/pull/227
   wondershaper:
     container_name: "wondershaper"
-    image: "us-west2-docker.pkg.dev/shared-pub-buckets-94mvrf/workbench-artifacts/app-wondershaper@sha256:ec9a44ec6bb717ff10930ffa71bb51bd33f2c19c2647002b514fde47f2463adc"
+    image: "us-west2-docker.pkg.dev/shared-pub-buckets-94mvrf/workbench-artifacts/app-wondershaper@sha256:8efbb49cd442f955e2271ddf9093f0dba6f05326533c36b49a141fe271cf9643"
     restart: always
     network_mode: "host"
     cap_add:

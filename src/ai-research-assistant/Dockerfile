@@ -1,4 +1,4 @@
-FROM lscr.io/linuxserver/code-server@sha256:c92acedc80d6d313c55ec90940bd0075e12f0fb05c794707e047cd7d09bfeeb3
+FROM lscr.io/linuxserver/code-server@sha256:e4769159909a5e16b886cd9a04dbc31022adc69d87fe487a290b176403e657ab
 
 # What this app adds to code-server itself. The local model (vLLM), the policy compiler, the
 # sandbox commands and the OpenCode harness are devcontainer features (.devcontainer.json),

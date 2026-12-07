@@ -1,7 +1,7 @@
 # VS Code Docker Development Container
 # Based on lscr.io/linuxserver/code-server with Docker, kubectl, minikube, skaffold, helm, and Go pre-installed
 
-FROM lscr.io/linuxserver/code-server@sha256:c92acedc80d6d313c55ec90940bd0075e12f0fb05c794707e047cd7d09bfeeb3
+FROM lscr.io/linuxserver/code-server@sha256:e4769159909a5e16b886cd9a04dbc31022adc69d87fe487a290b176403e657ab
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \

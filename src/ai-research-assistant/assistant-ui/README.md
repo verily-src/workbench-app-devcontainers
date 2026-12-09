@@ -31,6 +31,10 @@ browser ──▶ Caddy :8080 ──▶ assistant-ui :9002 (server.py)
 
 ## What the page shows
 
+- **Policy banner** above the chat, always in view: says that answers come from an AI model and
+  can be wrong, and links the All of Us Data User Code of Conduct, Data and Statistics
+  Dissemination Policy and Data Access Framework. The agent's rules are in
+  [instructions.md](../../../features/src/agent-sandbox/sandbox/instructions.md).
 - **Chips to start**: one per starter in `chips.yaml`. Picking one opens a session and sends its prompt.
 - **Chips for what comes next**, above the text box once the assistant has answered: showing
   the code, saving a summary, and running a registered workflow.

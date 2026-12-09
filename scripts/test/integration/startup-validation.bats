@@ -12,6 +12,11 @@ setup() {
     touch "${CORE}/first-boot" "${CORE}/calls"
     cat > "${CORE}/metadata-utils.sh" <<'SH'
 get_metadata_value() { echo prod; }
+get_metadata_value_checked() {
+    [[ ! -f /home/core/metadata-failed ]] || return 1
+    [[ ! -f /home/core/sharing-scope ]] || cat /home/core/sharing-scope
+    return 0
+}
 get_guest_attribute() { cat /home/core/status; }
 set_metadata() {
     printf '%s %s\n' "$1" "$2" >> /home/core/calls
@@ -35,7 +40,7 @@ case "$*" in
     'inspect application-server')
         jq -n --argjson airlock "$(cat /home/core/airlock)" '[{Config:{Labels:{
             "devcontainer.metadata":([{customizations:{workbench:{AIRLOCK_ENABLED:$airlock}}}] | tojson)
-        }},NetworkSettings:{Ports:{"8080/tcp":[{HostIp:"0.0.0.0",HostPort:"8080"}]}}}]'
+        }},NetworkSettings:{Ports:{"8080/tcp":[{HostIp:"0.0.0.0",HostPort:"49152"}]},Networks:{"app-network":{IPAddress:"172.18.0.2"}}}}]'
         ;;
     'start browser')
         test ! -f /home/core/fail-start
@@ -43,7 +48,7 @@ case "$*" in
         ;;
     'inspect browser')
         test -f /home/core/browser-running
-        echo '[{"NetworkSettings":{"Ports":{"3000/tcp":[{"HostIp":"0.0.0.0","HostPort":"3000"}]}}}]'
+        echo '[{"NetworkSettings":{"Ports":{"3000/tcp":[{"HostIp":"0.0.0.0","HostPort":"49153"}]},"Networks":{"app-network":{"IPAddress":"172.18.0.3"}}}}]'
         ;;
     'inspect application-server browser proxy-agent'|'inspect application-server application-server proxy-agent')
         echo '[{"State":{"Running":true}},{"State":{"Running":true}},{"State":{"Running":true}}]'
@@ -101,7 +106,7 @@ assert_startup_rejected() {
     printf 'STARTED\n' > "${CORE}/status"
     startup_script 060-start-proxy-agent.sh proxy-image gcp
     startup_script probe-proxy-readiness.sh
-    grep -q '^docker run ' "${CORE}/calls"
+    grep -q '^docker run .*--host=localhost:49153' "${CORE}/calls"
     [ "$(cat "${CORE}/status")" = COMPLETE ]
 }
 
@@ -111,6 +116,37 @@ assert_startup_rejected() {
     startup_script 060-start-proxy-agent.sh proxy-image gcp
     startup_script probe-proxy-readiness.sh
     [ "$(cat "${CORE}/status")" = COMPLETE ]
+    grep -q '^docker run .*--host=localhost:49152' "${CORE}/calls"
     run grep -E '^docker start |^docker image inspect workbench-local-snapshot:devcontainer$' "${CORE}/calls"
     [ "${status}" = 1 ]
+}
+
+@test "sharing scope enables container routing for both the app and selected frontend" {
+    printf 'false\n' > "${CORE}/airlock"
+    printf 'READER\n' > "${CORE}/sharing-scope"
+    startup_script 060-start-proxy-agent.sh proxy-image gcp
+    grep -q '^docker run .*--host=172.18.0.3:3000' "${CORE}/calls"
+    : > "${CORE}/calls"
+    : > "${CORE}/proxy-target"
+    startup_script 060-start-proxy-agent.sh proxy-image gcp
+    grep -q '^docker run .*--host=172.18.0.2:8080' "${CORE}/calls"
+}
+
+@test "invalid scope and metadata failures stop startup before replacing the agent" {
+    printf 'false\n' > "${CORE}/airlock"
+    printf 'invalid\n' > "${CORE}/sharing-scope"
+    run startup_script 060-start-proxy-agent.sh proxy-image gcp
+    [ "${status}" -ne 0 ]
+    touch "${CORE}/metadata-failed"
+    run startup_script 060-start-proxy-agent.sh proxy-image gcp
+    [ "${status}" -ne 0 ]
+    run grep -E '^docker (pull|rm|run) ' "${CORE}/calls"
+    [ "${status}" = 1 ]
+}
+
+@test "EC2 retains host routing without reading GCP sharing metadata" {
+    printf 'false\n' > "${CORE}/airlock"
+    touch "${CORE}/metadata-failed"
+    startup_script 060-start-proxy-agent.sh proxy-image ec2
+    grep -q '^docker run .*--host=localhost:49153' "${CORE}/calls"
 }

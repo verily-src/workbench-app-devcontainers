@@ -5,7 +5,7 @@ also require Docker with Compose.
 
 ```bash
 npm ci --prefix startupscript/butane
-bats scripts/test/parse-devcontainer.bats scripts/test/devcontainer.bats scripts/test/container-utils.bats
+bats scripts/test/parse-devcontainer.bats scripts/test/devcontainer.bats scripts/test/container-utils.bats scripts/test/proxy-target.bats scripts/test/gcp-metadata.bats
 
 docker pull python:3.12-alpine
 docker build -t workbench-parser-test -f scripts/test/integration/parse-devcontainer.Dockerfile scripts/test/integration
@@ -55,3 +55,35 @@ bats scripts/test/create-custom-app.bats
 Use Bats `--filter` to run a single case. CI runs all unit and integration tests.
 The workflow also runs `tests/update-flatcar.bats` and the Linux-only
 `tests/test-codeartifact.bats` suite.
+
+## Verify proxy targets with real Docker networking
+
+On a Linux Docker host, use the existing `workbench-parser-test` image built above:
+
+```bash
+./scripts/test/manual-proxy-routing.sh
+```
+
+The smoke check starts temporary containers, uses the production
+`proxy_target_address` helper, and curls the selected destinations. It verifies:
+
+- Private apps use the VM-published port, even when it differs from container port 8080.
+- Shared apps reach port 8080 directly on `app-network`, even with a second network attached.
+- An unpublished dashboard on container port 7860 is reachable through that same address.
+- Publishing both ports causes shared-app target selection to fail rather than guess.
+
+The script uses an existing image without pulling, and removes its own containers,
+networks, and fixture files on exit. Set `PROXY_ROUTING_TEST_IMAGE` to another local
+image with Python 3 if needed. It reuses `app-network` if present. Docker Desktop's
+VM network is not generally reachable through container IPs from the desktop host;
+run this check on Linux, matching the Workbench VM and the agent's host networking.
+This checks Docker target selection/reachability, not cloud metadata publication,
+Workbench authorization, or agent forwarding.
+
+The normal repository app-development instructions are in the root README under
+"Debugging and Local Development": create `app-network`, disable cloud-specific
+post-create/post-start hooks in a disposable app configuration, then run
+`devcontainer up --workspace-folder .` from that app directory. Running the full
+proxy-start script directly on a workstation is not supported; it expects the
+Workbench `/home/core` layout and cloud metadata helpers. The startup-validation
+Bats tests simulate those dependencies in an isolated Docker container.

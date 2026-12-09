@@ -176,6 +176,9 @@ events but does carry websockets, so the UI's server relays OpenCode's events ov
   The app installs no coding-assistant CLI.
 - **Small counts are kept out of answers by the agent's instructions**, not by code: the agent is
   told never to show a count of people from 1 to 19.
+- **Synthetic data is refused by the agent's instructions**, not by code: the agent is told never
+  to make up data about people, nor to mix generated values with the workspace's data. Code the
+  agent runs in the sandbox could still generate such data if the model ignores the rule.
 - **In a workspace inside a data perimeter** (such as All of Us), the app needs two H100 80 GB GPUs:
   the Vertex AI models (the endpoint and Gemini) are off there for everyone, and also whenever the
   app cannot read the workspace's policies. Workflow runs are not supported inside a perimeter yet: its

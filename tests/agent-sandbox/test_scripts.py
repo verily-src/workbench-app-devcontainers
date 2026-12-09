@@ -20,6 +20,14 @@ class InstructionsTests(unittest.TestCase):
             self.assertIn(tool, section, tool)
         self.assertLessEqual(len(section.strip().splitlines()), 14)
 
+    def test_the_agent_is_told_to_refuse_synthetic_data(self):
+        """DUCC: fake patients paired with real ones, such as to fill out a small cohort."""
+        text = (SANDBOX / "sandbox" / "instructions.md").read_text()
+        section = text.split("## Data use rules", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("Never generate synthetic, fake, simulated or example data about people", section)
+        self.assertIn("Never mix generated values with the workspace's data", section)
+        self.assertIn("refuse", section)
+
     def test_the_agent_is_told_to_reach_mcp_servers_only_through_its_tools(self):
         """OpenShell lets every program OpenCode runs reach the MCP servers (an ancestor authorizes a
         connection); an agent whose tools failed once wrote its own client for a server."""

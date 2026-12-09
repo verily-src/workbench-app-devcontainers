@@ -13,20 +13,26 @@ DOCKERFILE = (FEATURE / "sandbox" / "Dockerfile").read_text()
 class SandboxImageTests(unittest.TestCase):
     def test_everything_copied_into_the_image_ships_with_a_feature(self):
         # The build context is the app folder, where the platform puts features/src under .devcontainer/features.
-        sources = re.findall(r"^COPY (\S+) (\S+)", DOCKERFILE, re.M)
+        sources = re.findall(r"^COPY (?:--\S+ )*(\S+) (\S+)", DOCKERFILE, re.M)
         self.assertTrue(sources)
         for source, _ in sources:
             self.assertTrue(source.startswith(".devcontainer/features/"), source)
             self.assertTrue((FEATURES / source[len(".devcontainer/features/"):]).exists(), source)
 
     def test_the_agent_sandbox_files_land_where_agent_sandbox_and_the_hook_look(self):
-        targets = {target for _, target in re.findall(r"^COPY (\S+) (\S+)", DOCKERFILE, re.M)}
+        targets = {target for _, target in re.findall(r"^COPY (?:--\S+ )*(\S+) (\S+)", DOCKERFILE, re.M)}
         self.assertIn("/opt/agent-sandbox/instructions.md", targets)
         self.assertIn("/opt/agent-sandbox/data-probe.py", targets)
         hook = (FEATURE / "harnesses" / "opencode-config.sh").read_text()
         self.assertIn('"/opt/agent-sandbox/instructions.md"', hook)
         selftest = (FEATURES / "agent-sandbox" / "selftest.sh").read_text()
         self.assertIn("/opt/agent-sandbox/data-probe.py", selftest)
+
+    def test_the_skills_land_in_opencodes_global_skills_folder_for_the_sandbox_user(self):
+        self.assertIn("COPY --chown=sandbox:sandbox .devcontainer/features/agent-sandbox/sandbox/skills "
+                      "/sandbox/.config/opencode/skills\n", DOCKERFILE)
+        # useradd creates /sandbox: a COPY into it first would leave it root's.
+        self.assertLess(DOCKERFILE.index("useradd"), DOCKERFILE.index("/sandbox/.config/opencode/skills"))
 
     def test_the_harnesses_name_programs_the_image_has(self):
         opencode = yaml.safe_load((FEATURE / "harnesses" / "opencode.yaml").read_text())

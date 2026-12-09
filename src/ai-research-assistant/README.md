@@ -179,6 +179,10 @@ events but does carry websockets, so the UI's server relays OpenCode's events ov
 - **Synthetic data is refused by the agent's instructions**, not by code: the agent is told never
   to make up data about people, nor to mix generated values with the workspace's data. Code the
   agent runs in the sandbox could still generate such data if the model ignores the rule.
+- **The All of Us DUCC rules are in the agent's instructions**, not in code, in every workspace:
+  keep row-level data in Workbench, warn about cohorts of fewer than 20, no re-identification. An
+  `aou-data-policy` skill explains them and links the policies. The model loads it only when it
+  decides to, so it can miss it.
 - **In a workspace inside a data perimeter** (such as All of Us), the app needs two H100 80 GB GPUs:
   the Vertex AI models (the endpoint and Gemini) are off there for everyone, and also whenever the
   app cannot read the workspace's policies. Workflow runs are not supported inside a perimeter yet: its

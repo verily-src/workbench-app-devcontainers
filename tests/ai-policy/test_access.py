@@ -43,7 +43,7 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(set(found["groups"]), {"alpha", "beta"})
         features = access.read_features(access.load_yaml(CONFIG / "features.yaml"), servers, list(tool_groups))
         self.assertEqual({n: f["tier"] for n, f in features.items()},
-                         {"cohort_designer": "beta", "workflow_runs": "beta", "kumo_forecast": "beta", "vertex_model": "alpha"})
+                         {"workflow_runs": "beta", "vertex_model": "alpha"})
 
     def test_the_environment_does_not_change_the_groups(self):
         import os
@@ -272,7 +272,7 @@ class ResolveTests(unittest.TestCase):
         _, state = self.resolve(self.answering("b-group"))
         self.assertEqual(state["tier"], "beta")
         self.assertEqual(state["off"], {"servers": [], "tool_groups": []})
-        self.assertTrue(state["features"]["kumo_forecast"])
+        self.assertTrue(state["features"]["workflow_runs"])
         self.assertFalse(state["features"]["vertex_model"])
 
     def test_inside_a_perimeter_gemini_is_off_even_for_alpha(self):
@@ -281,7 +281,7 @@ class ResolveTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((state["tier"], state["perimeter"]), ("alpha", "a-perimeter"))
         self.assertFalse(state["features"]["vertex_model"])
-        self.assertTrue(state["features"]["cohort_designer"] and state["features"]["kumo_forecast"])
+        self.assertTrue(state["features"]["workflow_runs"])
 
     def test_when_the_perimeter_cannot_be_told_gemini_is_off(self):
         FakeWorkspaceApi.policies = None

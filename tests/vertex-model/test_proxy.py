@@ -382,8 +382,6 @@ class AppTests(unittest.TestCase):
         self.assertIn("/opt/vertex-model/start-server.sh || {", start)
         self.assertIn('      export VERTEX_MODEL=""', start, "the vLLM path must not take the Vertex AI path later")
         self.assertIn("AGENT_MODEL_COMMAND,VERTEX_MODEL,VLLM_MODEL", start)
-        self.assertIn('  designer_provider="gemini"\n', start, "the designer runs on its own Gemini provider")
-        self.assertIn('COHORT_DESIGNER_PROVIDER="${designer_provider}"', start)
 
     def test_the_app_looks_for_the_workspaces_endpoint_ahead_of_gemini(self):
         env = yaml.safe_load((APP / "docker-compose.yaml").read_text())["services"]["app"]["environment"]
@@ -396,7 +394,6 @@ class AppTests(unittest.TestCase):
         # sudo reads /etc/environment (compose's Gemini VERTEX_MODEL) over --preserve-env, so by env.
         self.assertIn('env VERTEX_MODEL="${endpoint_model}" VERTEX_ENDPOINT_URL="${VERTEX_ENDPOINT_URL}"', case)
         self.assertNotIn("--preserve-env=VERTEX_MODEL", case)
-        self.assertNotIn("designer_provider=", case, "the designer keeps its usual provider on vLLM's port")
         self.assertTrue(os.access(FEATURE / "deploy-endpoint.sh", os.X_OK))
 
 

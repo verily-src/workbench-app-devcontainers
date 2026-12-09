@@ -10,8 +10,8 @@ the vertex-model feature), else Gemini (`VERTEX_MODEL`). Neither is offered insi
 perimeter.
 
 The app is open to the members of two Workbench groups, beta and alpha; everyone else sees a page
-saying the assistant is not yet available. Both groups get the cohort designer, workflow runs and Kumo
-forecasts; alpha members also get the Vertex AI models. See "Access" below.
+saying the assistant is not yet available. Both groups get workflow runs; alpha members also get
+the Vertex AI models. See "Access" below.
 
 People are trusted more than agents. You keep your Workbench credentials in code-server. The
 agent runs in a sandbox that holds no credentials and whose network is deny-by-default: it reads
@@ -25,7 +25,6 @@ Template path: `src/ai-research-assistant`.
 
 - The agent (OpenCode) in an OpenShell sandbox.
 - The Workbench MCP server, with its core and workflow tools.
-- The cohort designer and Kumo forecast MCP servers, which are bundled capabilities.
 - Nemotron (Super VL) on vLLM. When the machine has no GPUs for it, the
   [`vertex-model`](../../features/src/vertex-model) feature serves in its place, for alpha users
   only, the same model from the workspace's Vertex AI endpoint (`VERTEX_ENDPOINT`), or else Gemini
@@ -51,7 +50,7 @@ code-server (you: Workbench credentials, wb, gcloud, the wb MCP server)
 
 | Container | Role |
 |---|---|
-| `application-server` | Code-server, vLLM or the Vertex AI model server, the Workbench MCP server, the cohort designer, the Kumo forecast server. No Docker socket, no route to the gateway |
+| `application-server` | Code-server, vLLM or the Vertex AI model server, the Workbench MCP server. No Docker socket, no route to the gateway |
 | `sandbox-broker` | The only container that reaches the gateway. Runs every `agent-sandbox` command for the app, with the image's policy |
 | `openshell-gateway` | Creates sandboxes through the VM's Docker socket |
 | `opencode-web`, `assistant-ui` | The front door on port 8080: Caddy, and the assistant's UI behind it |
@@ -64,8 +63,6 @@ The app is built from these features in `features/src`. Each README is the refer
 - [`ai-policy`](../../features/src/ai-policy): the policy file, the data and tool rules, the known gaps.
 - [`opencode-harness`](../../features/src/opencode-harness): OpenCode in the sandbox.
 - [`vllm-model`](../../features/src/vllm-model): the local model server, Nemotron 3.5 Super VL on 2x H100, and its settings.
-- [`cohort-designer`](../../features/src/cohort-designer): the cohort designer the agent drives, and its known limitations.
-- [`kumo-forecast`](../../features/src/kumo-forecast): NVIDIA Kumo forecasts for the designer's locked cohorts.
 - [`vertex-model`](../../features/src/vertex-model): Gemini on Vertex AI behind vLLM's API, in place of `vllm-model`, for a VM without the GPUs.
 
 ## Access
@@ -76,9 +73,7 @@ At start, the app checks the person's Workbench groups (`wb group list`) against
 
 | Feature | Tier | What it controls |
 |---|---|---|
-| `cohort_designer` | beta | The cohort designer's MCP server |
 | `workflow_runs` | beta | The Workbench workflow tools |
-| `kumo_forecast` | beta | The Kumo forecast MCP server |
 | `vertex_model` | alpha | Gemini on Vertex AI when the machine cannot run Nemotron |
 
 A person in neither group gets the "not yet available" page, and no sandbox is created. If the check cannot be
@@ -116,17 +111,15 @@ agent-sandbox help                         # status, logs, policy, audit, reset
   token only on requests a rule allows. OpenShell checks every request against the data rules
   that `ai-policy.yaml` renders: read the workspace's datasets and buckets, write only to the
   resources the workspace owns, run query jobs only in the workspace's project.
-- The MCP servers (Workbench, cohort designer, Kumo forecast) run **outside** the sandbox, in
+- The Workbench MCP server runs **outside** the sandbox, in
   the app container, as the app's user, with that user's Workbench credentials. A tool call is
   a remote procedure call: OpenShell's proxy checks its name against the policy (allowed,
   denied, or asked of the person first, which the harness does) and logs it. What the server
   then does runs with the user's access, not the sandbox's.
 - So each allowed tool widens what the agent can do, as far as that tool's power goes. That is
   why the tools that run arbitrary commands or SQL as the user (`wb_execute`, `gcloud_execute`,
-  `gsutil_execute`, `bq_execute`, `bq_query`) are denied. It is also why each bundled server
-  limits itself: the designer queries only the datasets the workspace lists; Kumo writes only
-  to the workspace's controlled buckets; starting, registering or cancelling a workflow is
-  asked of the person first. A workflow runs on Workbench's compute, with the workspace's
+  `gsutil_execute`, `bq_execute`, `bq_query`) are denied. It is also why starting, registering or
+  cancelling a workflow is asked of the person first. A workflow runs on Workbench's compute, with the workspace's
   credentials, not in the sandbox.
 - Adding a tool to the image is therefore a security decision. A tool belongs in the image only
   for something the agent can't do itself under the policy, or a bundled capability.
@@ -182,8 +175,7 @@ events but does carry websockets, so the UI's server relays OpenCode's events ov
 - **Agents you start yourself in code-server** run with your credentials, outside the sandbox.
   The app installs no coding-assistant CLI.
 - **Small counts are kept out of answers by the agent's instructions**, not by code: the agent is
-  told never to show a count of people from 1 to 19. Kumo forecasts mask theirs in code; the
-  cohort designer's replies carry exact counts.
+  told never to show a count of people from 1 to 19.
 - **In a workspace inside a data perimeter** (such as All of Us), the app needs two H100 80 GB GPUs:
   the Vertex AI models (the endpoint and Gemini) are off there for everyone, and also whenever the
   app cannot read the workspace's policies. Workflow runs are not supported inside a perimeter yet: its
@@ -194,7 +186,7 @@ events but does carry websockets, so the UI's server relays OpenCode's events ov
 ```sh
 agent-sandbox status
 agent-sandbox logs 200
-tail -f ~/vllm-server.log ~/.vertex-model/server.log /tmp/wb-mcp-server.log ~/.cohort-designer/server.log ~/.kumo-forecast/server.log
+tail -f ~/vllm-server.log ~/.vertex-model/server.log /tmp/wb-mcp-server.log
 ```
 
 | Symptom | Check |
@@ -203,7 +195,7 @@ tail -f ~/vllm-server.log ~/.vertex-model/server.log /tmp/wb-mcp-server.log ~/.c
 | The page says it couldn't verify access | `jq .error /config/.ara/access.json`; `wb auth status`; `tail ~/ai-research-assistant-access.log` |
 | The page says the assistant can't run on this app's current configuration, or couldn't start | `jq .model /config/.ara/access.json`; `nvidia-smi`. Without two H100 80 GB GPUs only alpha users get a model (the workspace's endpoint, else Gemini) |
 | A tool server shows failed in the side panel | OpenCode connects once; start-services.sh reconnects failed servers at start. By hand: `curl -X POST -d '{}' http://sandbox-broker:4096/mcp/<name>/connect` in a code-server terminal |
-| Kumo or the workflow tools are missing | `jq .features /config/.ara/access.json`: they are beta features, on for both groups |
+| The workflow tools are missing | `jq .features /config/.ara/access.json`: they are a beta feature, on for both groups |
 | `the OpenShell gateway is not reachable` | On the VM: `docker logs openshell-gateway` |
 | Sandbox creation fails | `agent-sandbox status`, and `/config/openshell/broker-status.txt` |
 | OpenCode can't reach the model | `agent-sandbox logs` for a denied `host.openshell.internal:8000`; `curl localhost:8000/v1/models` |

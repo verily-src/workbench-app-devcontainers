@@ -33,13 +33,12 @@ browser ──▶ Caddy :8080 ──▶ assistant-ui :9002 (server.py)
 ## What the page shows
 
 - **Chips to start**: one per starter in `demo.yaml`. Picking one opens a session and sends its prompt.
-- **Chips for what comes next**, above the text box once the assistant has answered: the Kumo
-  forecast, running a registered workflow, and actions the sandbox refuses.
+- **Chips for what comes next**, above the text box once the assistant has answered: running a
+  registered workflow, and actions the sandbox refuses.
 - **Tool calls** as cards: the server, the tool, how long it took; open one for what was sent
-  and returned. Repeated `wait_for_reply` calls on a working designer fold into one card. A
-  reply holding a `funnel` is drawn as bars.
-- **Approvals**: when OpenCode asks before a call (the cohort designer's `respond_approval` and
-  `answer_choices`), a card shows what the call sends, with Allow and Deny.
+  and returned.
+- **Approvals**: when OpenCode asks before a call (such as `workflow_job_run`), a card shows
+  what the call sends, with Allow and Deny.
 - **Questions**: when the model asks through OpenCode's `question` tool, a card with the options.
 - **Side panel**: the MCP servers and their state, the tools used in this session, where the
   assistant runs.
@@ -95,14 +94,11 @@ The app needs two H100s and an hour to start. The UI needs neither:
 dev/run-dev.sh      # then open http://127.0.0.1:9002/
 ```
 
-It starts three things and stops them together:
+It starts two things and stops them together:
 
-- `dev/stub_cohort_mcp.py`, a stand-in for the cohort designer: the seven tools the sandbox
-  sees, the same names and reply shapes, one scripted conversation (choices, then an approval
-  to lock, then a locked cohort). Its numbers are made up.
 - OpenCode at the version the sandbox image pins, on Gemini through Vertex AI
-  (`dev/opencode.dev.json`), with the designer's instructions from `cohort.yaml` and the same
-  two tools behind the approval prompt.
+  (`dev/opencode.dev.json`), with the agent's instructions from the agent-sandbox feature. It
+  has no MCP servers.
 - `server.py`.
 
 In a Workbench app, open it through the app's proxy on port 9002. A change to `static/` shows on
@@ -133,10 +129,8 @@ refuses a fetch to any other host even if the sanitizer missed one.
 - **A refused action** shows as a failed tool card, marked "blocked" when the error says
   denied, blocked, forbidden or policy. The sandbox's log of allowed and denied connections is
   not shown.
-- **The Kumo and Parabricks chips** only send their prompts; they do something only when the agent
-  has those tools.
-- **The designer's artifacts** are shown only as far as tool replies carry them (the funnel).
-  The designer's session files are not read.
+- **The Parabricks chips** only send their prompts; they do something only when the agent has
+  those tools.
 - **The tools of each MCP server** are not listed, only the ones used: OpenCode's API does not
   return them, and the policy decides which the agent sees.
 - **Approval and question prompts** are shown for the page's own session only. A prompt raised

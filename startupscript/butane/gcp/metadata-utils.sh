@@ -40,3 +40,18 @@ function set_metadata() {
 }
 readonly -f set_metadata
 
+# Like get_metadata_value, but only a confirmed missing attribute uses the default.
+# Sharing-sensitive startup decisions must propagate metadata service failures.
+function get_metadata_value_checked() {
+  local result code
+  result=$(curl --retry 5 -sS -w '\n%{http_code}' \
+    -H "Metadata-Flavor: Google" \
+    "http://metadata/computeMetadata/v1/instance/attributes/${1}") || return
+  code="${result##*$'\n'}"
+  case "${code}" in
+    200) printf '%s\n' "${result%$'\n'*}" ;;
+    404) printf '%s\n' "${2}" ;;
+    *) echo "Error reading VM metadata ${1}: HTTP ${code}" >&2; return 1 ;;
+  esac
+}
+readonly -f get_metadata_value_checked

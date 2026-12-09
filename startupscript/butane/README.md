@@ -85,3 +85,29 @@ normal CLI behavior.
 
 The existing Dev Container CLI and JSON-comment parser require Node.
 Snapshot orchestration uses Bash, Docker and jq.
+
+## Shared-app proxy routing
+
+GCP startup reads `wb-shared-app-access-scope` from VM metadata:
+
+- Missing (HTTP 404): keep private-app routing through the configured host and
+  Docker-published port. AWS also keeps this behavior.
+- `READER`: route directly to `application-server` on `app-network`, using its
+  internal main port. Exactly one TCP main port must be published on all interfaces.
+- Any other value (including `WRITER`), metadata error, or unresolved target:
+  stop startup before replacing the agent.
+
+The owner's main app and the shared dashboard must run in `application-server`
+and listen on its container interface (for example, `0.0.0.0`). Sidecars are allowed;
+separate browser/proxy frontends are unsupported for shared VMs. WSM limits each VM
+to one shared-app registration. Its port can differ from the Docker-published main
+port and does not need its own host publication. An unavailable shared service
+must fail without falling back to the owner's main app.
+
+Deploy [WSM metadata publication](https://github.com/verily-src/verily1/pull/159166),
+app-proxy header stripping, and the updated agent before enabling this routing.
+WSM derives the metadata from `sharedAppAccessScope` at VM creation; authorization
+remains with WSM and app-proxy. Changing sharing on an existing VM is out of scope.
+
+For local checks, see `scripts/test/README.md` and run
+`./scripts/test/manual-proxy-routing.sh` on a Linux Docker host.

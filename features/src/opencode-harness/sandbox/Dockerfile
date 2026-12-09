@@ -45,6 +45,10 @@ COPY .devcontainer/features/agent-sandbox/sandbox/wbdata.py /opt/venv/lib/python
 RUN useradd --uid 1500 --home-dir /sandbox --create-home --shell /bin/bash sandbox \
     && install -d -o sandbox -g sandbox /sandbox/work
 
+# The agent's skills, where OpenCode looks for global skills ($HOME/.config/opencode/skills).
+# After useradd, so /sandbox stays the sandbox user's.
+COPY --chown=sandbox:sandbox .devcontainer/features/agent-sandbox/sandbox/skills /sandbox/.config/opencode/skills
+
 # Turn off the OpenCode features that would reach the internet. `sandbox exec` doesn't pass
 # these on, so the harness file sets them again; here they apply to `docker run`.
 ENV HOME=/sandbox \

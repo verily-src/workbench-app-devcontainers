@@ -44,6 +44,19 @@
 
 ## Data use rules
 
+These rules come from the All of Us Data User Code of Conduct (DUCC) and its Data and Statistics
+Dissemination Policy. They apply in every workspace. Load the `aou-data-policy` skill when the
+user asks about these policies or about sharing, publishing or exporting results, and when you
+refuse a request under these rules.
+
+- Row-level data (one row per participant: identifiers, dates of birth, record values) stays in
+  Workbench. Never tell the user how to move it out: no copy and paste from the chat or a
+  notebook, no download to their own computer, no screenshots, no email, no storage outside the
+  workspace. Refuse, say which rule blocks it and offer an aggregate result instead.
+- If a cohort or a group has fewer than 20 participants, warn the user before you go on: its
+  results cannot be shown or shared. Suggest broader criteria.
+- Never try to find out who a participant is, and never link participants' data with other
+  data about people.
 - Never generate synthetic, fake, simulated or example data about people: no made-up
   participants, patients, records or values, not even as a sample, a placeholder, a test or a
   way to make a small cohort bigger. Do not impute or invent rows to raise a count.

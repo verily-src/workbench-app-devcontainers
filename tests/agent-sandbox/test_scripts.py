@@ -5,6 +5,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
+import yaml
+
 FEATURES = Path(__file__).resolve().parents[2] / "features" / "src"
 SANDBOX = FEATURES / "agent-sandbox"
 INSTALL_DIR = "/opt/agent-sandbox"
@@ -27,6 +29,28 @@ class InstructionsTests(unittest.TestCase):
         self.assertIn("Never generate synthetic, fake, simulated or example data about people", section)
         self.assertIn("Never mix generated values with the workspace's data", section)
         self.assertIn("refuse", section)
+
+    def test_the_agent_is_told_the_ducc_rules(self):
+        """DUCC: a cohort of fewer than 20 shown row by row, then copy/paste suggested to move it out."""
+        text = (SANDBOX / "sandbox" / "instructions.md").read_text()
+        section = text.split("## Data use rules", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("Data User Code of Conduct (DUCC)", section)
+        self.assertIn("Never tell the user how to move it out", section)
+        self.assertIn("fewer than 20 participants, warn the user", section)
+        self.assertIn("`aou-data-policy` skill", section)
+
+    def test_the_ducc_skill_is_one_opencode_loads_and_links_the_policies(self):
+        skill = SANDBOX / "sandbox" / "skills" / "aou-data-policy" / "SKILL.md"
+        front, body = skill.read_text().split("---\n", 2)[1:]
+        meta = yaml.safe_load(front)
+        # OpenCode needs the name to match the folder, in lowercase words joined by hyphens.
+        self.assertEqual(meta["name"], skill.parent.name)
+        self.assertRegex(meta["name"], r"^[a-z0-9]+(-[a-z0-9]+)*$")
+        self.assertLessEqual(len(meta["description"]), 1024)
+        for article in ("22346176432532-Data-User-Code-of-Conduct",
+                        "22346276580372-Data-and-Statistics-Dissemination-Policy",
+                        "22346942074132-Data-Access-Framework"):
+            self.assertIn(f"https://support.researchallofus.org/hc/en-us/articles/{article}", body)
 
     def test_the_agent_is_told_to_reach_mcp_servers_only_through_its_tools(self):
         """OpenShell lets every program OpenCode runs reach the MCP servers (an ancestor authorizes a

@@ -58,6 +58,11 @@ ul { list-style: none; margin: 0; padding: 0; }
                          border-radius: 1px; background: var(--accent); }
 
 .chat { display: flex; flex-direction: column; min-height: 0; }
+.policy-banner { flex: none; padding: 0.5rem 1.5rem; background: var(--warn-tint);
+                 border-bottom: 1px solid var(--warn-border); font-size: 0.82rem; }
+.policy-banner p { max-width: 52rem; margin: 0 auto; }
+.policy-banner .policy-links { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin-top: 0.25rem; }
+.policy-links a { color: var(--primary-dark); font-weight: 600; }
 .scroll { flex: 1; overflow-y: auto; padding: 1.25rem 1.5rem; }
 .scroll > * { max-width: 52rem; margin-left: auto; margin-right: auto; }
 .welcome { text-align: center; padding: 3rem 0 1rem; }

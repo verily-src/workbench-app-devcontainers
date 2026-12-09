@@ -165,6 +165,20 @@ class AccessTests(unittest.TestCase):
         tail = js[js.rindex('fetch("api/config")'):]
         self.assertIn('$("gate").hidden = false;', tail)
 
+    def test_the_chat_shows_the_ai_disclaimer_and_links_the_all_of_us_policies(self):
+        html = (UI / "static" / "index.html").read_text()
+        chat = html[html.index('<main class="chat">'):html.index('<div class="scroll"')]
+        self.assertIn('id="policy-banner"', chat, "above the scrolling chat, so it stays in view")
+        self.assertIn("Answers come from an AI model and can be wrong.", chat)
+        links = re.findall(r'<a href="([^"]+)"([^>]*)>', chat)
+        self.assertEqual({href.rsplit("/", 1)[1] for href, _ in links}, {
+            "22346176432532-Data-User-Code-of-Conduct",
+            "22346276580372-Data-and-Statistics-Dissemination-Policy",
+            "22346942074132-Data-Access-Framework"})
+        for href, attrs in links:
+            self.assertTrue(href.startswith("https://support.researchallofus.org/hc/en-us/articles/"), href)
+            self.assertIn('target="_blank" rel="noopener noreferrer"', attrs, href)
+
 
 class EventStreamTests(unittest.TestCase):
     def test_each_event_is_its_data_and_comments_are_dropped(self):

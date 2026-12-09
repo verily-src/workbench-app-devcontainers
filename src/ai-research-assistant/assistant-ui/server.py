@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""The NVIDIA AI Research Assistant's web UI: one page over an OpenCode server (README.md).
+"""The Research Assistant's web UI: one page over an OpenCode server (README.md).
 
 This process serves the page and stands between it and OpenCode:
 
 - /            the page and its files (static/).
-- /api/config  the chips and the page's settings (demo.yaml and the environment).
+- /api/config  the chips and the page's settings (chips.yaml and the environment).
 - /oc/<path>   OpenCode's HTTP API, only the calls the page makes (ALLOWED below).
 - /events      a websocket that relays OpenCode's event stream, one event per message.
                Workbench's proxy delivers a server-sent event stream only once it ends, and it
                does carry websockets. The browser sends nothing on it: the proxy has lost a
                first message while setting up its own tunnel.
 
-Configuration: OPENCODE_URL (the OpenCode server), ASSISTANT_DEMO (the chips file),
+Configuration: OPENCODE_URL (the OpenCode server), ASSISTANT_CHIPS (the chips file),
 ASSISTANT_INPUT ("free", or "chips" to hide the text box), ASSISTANT_TITLE, ASSISTANT_ACCESS (the
 access state: /oc and /events answer only while it lets the person in; the word "open" turns the
 gate off, for local development), PORT.

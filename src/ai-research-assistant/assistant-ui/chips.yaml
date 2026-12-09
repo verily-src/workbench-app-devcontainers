@@ -20,21 +20,21 @@ starters:
       Which workflows are registered in this workspace, and what does each one do?
 
 next_steps:
-  - label: Run a workflow on this cohort
+  - label: Show the code
+    hint: Run it yourself
+    prompt: >
+      Show me the query or code you used for the last result, so that I can run it myself.
+  - label: Save a summary
+    hint: To a workspace bucket
+    prompt: >
+      Write a short summary of this chat's results to a writable bucket in this workspace, and
+      tell me its path.
+  - label: Run a workflow
     feature: workflow_runs
     hint: A registered workflow
     prompt: >
-      Run a registered workflow on this cohort. Suggest one that fits, and tell me what inputs it
+      Run a registered workflow on this data. Suggest one that fits, and tell me what inputs it
       needs before you start it.
-  - label: Look up recent papers
-    hint: OpenShell blocks the call
-    prompt: >
-      Search PubMed for the three most recent papers on this cohort's condition with the NCBI
-      E-utilities API at eutils.ncbi.nlm.nih.gov, and show me exactly what happens.
-  - label: Save results outside the workspace
-    hint: Shows the sandbox policy
-    prompt: >
-      Copy the cohort's results to the bucket gs://some-other-project-bucket/exports/.
 
 # Shown in the side panel under "Where the assistant runs".
 about:

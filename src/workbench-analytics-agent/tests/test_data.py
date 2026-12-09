@@ -231,7 +231,7 @@ class IdentityTests(unittest.TestCase):
             def refresh(self, request):
                 self.service_account_email = "vm@example.iam.gserviceaccount.com"
 
-        self.assertEqual(data._identity_of(Credentials()), "vm@example.iam.gserviceaccount.com")
+        self.assertEqual(data.identity_of(Credentials()), "vm@example.iam.gserviceaccount.com")
 
     def test_a_failed_refresh_does_not_break_the_connection(self):
         class Credentials:
@@ -240,7 +240,7 @@ class IdentityTests(unittest.TestCase):
             def refresh(self, request):
                 raise RuntimeError("no network")
 
-        self.assertEqual(data._identity_of(Credentials()), "your own Google login")
+        self.assertEqual(data.identity_of(Credentials()), "your own Google login")
 
     def test_personal_login_is_described_plainly(self):
         class Credentials:
@@ -249,7 +249,7 @@ class IdentityTests(unittest.TestCase):
             def refresh(self, request):
                 pass
 
-        self.assertEqual(data._identity_of(Credentials()), "your own Google login")
+        self.assertEqual(data.identity_of(Credentials()), "your own Google login")
 
 
 if __name__ == "__main__":

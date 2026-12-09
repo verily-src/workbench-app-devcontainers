@@ -2,7 +2,7 @@
 
 Prototype Streamlit app for asking plain-language analytics questions from inside a Verily Workbench workspace. Each user launches their own copy of the app.
 
-**Current state:** a chat-style page. You ask a question and it appears in a conversation thread, followed by a reply saying the app cannot answer yet. A **Data connection** dialog shows which identity the app queries as and checks that it can read a BigQuery dataset. Questions are not linked to the data or to a model yet.
+**Current state:** a chat-style page. You ask a question and it appears in a conversation thread, followed by a reply saying the app cannot answer yet. A **Data connection** dialog shows which identity the app queries as and checks that it can read a BigQuery dataset. A **Model connection** dialog sends one fixed test prompt to a model and shows the reply. Questions are not linked to the data or to the model yet.
 
 ## Files
 
@@ -17,7 +17,10 @@ Prototype Streamlit app for asking plain-language analytics questions from insid
 | `app/launcher.py` | Container entry point. Fetches the latest copy of the app, then starts Streamlit. |
 | `app/main.py` | The page. |
 | `app/data.py` | BigQuery access: the connection, two built-in queries, and the limits every query runs under. |
+| `app/llm.py` | Model access: the sign-in, the one fixed test prompt, and plain messages for a call that fails. |
 | `tests/test_data.py` | Tests for `app/data.py`, using a stand-in for BigQuery. |
+| `tests/test_llm.py` | Tests for `app/llm.py`, using a stand-in for the model. They do not use the network. |
+| `tests/test_page.py` | Tests for the page's Update control and Model connection dialog. |
 | `tests/test_launcher.py` | Tests for `app/launcher.py`. They do not use the network. |
 | `app/style.css` | Page styling. |
 | `app/static/fonts/` | Poppins and Inter font files (SIL Open Font License), served with the app. |
@@ -66,6 +69,20 @@ Run the tests from this folder:
 ```bash
 app/.venv/bin/python -m unittest discover -s tests
 ```
+
+## Model connection
+
+Open **Model connection** in the top bar.
+
+- **What it does.** Sends one fixed test prompt to Claude on Google Cloud's Vertex AI and shows the reply. The prompt is a constant in `app/llm.py`, and nothing from any dataset is ever added to it. Questions typed on the page are still not sent to the model.
+- **Identity.** The call uses the credentials the environment already has, the same identity the Data connection dialog shows.
+- **Model project.** Enter the Google Cloud project your organization uses for model calls. It is kept for the browser session only and is never written to this repository.
+- **Region and model.** The region must be `us` or a United States region such as `us-east5`. The model defaults to `claude-opus-5-5`.
+- **Limits.** The call is tried once and stopped after 30 seconds. It goes only to a Google Cloud address, and the dialog shows which one.
+- **If the model cannot be reached.** The dialog says why in plain words: no access to the project, blocked by a security perimeter, the model is not turned on there, the service is busy, or the service could not be reached.
+- **Starting values for a local run.** `ASK_WORKBENCH_MODEL_PROJECT`, `ASK_WORKBENCH_MODEL_REGION` and `ASK_WORKBENCH_MODEL` fill in the three boxes.
+
+Keep the model project's name and any replies out of this repository. It is public.
 
 ## Updating a running app
 

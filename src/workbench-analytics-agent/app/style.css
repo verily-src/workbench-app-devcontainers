@@ -62,7 +62,8 @@
 }
 
 .st-key-new_chat button,
-.st-key-open_data button {
+.st-key-open_data button,
+.st-key-open_model button {
   background: transparent;
   border: 1px solid var(--wb-green);
   color: var(--wb-green-dark);
@@ -77,14 +78,17 @@
 .st-key-new_chat button:hover,
 .st-key-new_chat button:focus-visible,
 .st-key-open_data button:hover,
-.st-key-open_data button:focus-visible {
+.st-key-open_data button:focus-visible,
+.st-key-open_model button:hover,
+.st-key-open_model button:focus-visible {
   background: var(--wb-green-tint);
   border-color: var(--wb-green-dark);
   color: var(--wb-green-dark);
 }
 
 .st-key-new_chat button p,
-.st-key-open_data button p {
+.st-key-open_data button p,
+.st-key-open_model button p {
   font-size: inherit;
   font-weight: inherit;
 }

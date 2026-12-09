@@ -28,7 +28,7 @@ QUERY_TIMEOUT_SECONDS = 30
 MAX_ROWS_SHOWN = 500
 MAX_TABLES_LISTED = 500
 
-_PROJECT_PATTERN = r"[a-z][a-z0-9-]{4,28}[a-z0-9]"
+PROJECT_PATTERN = r"[a-z][a-z0-9-]{4,28}[a-z0-9]"
 _NAME_PATTERN = r"[A-Za-z0-9_]{1,1024}"
 
 
@@ -75,10 +75,10 @@ def connect() -> tuple[bigquery.Client, ConnectionInfo]:
             "Google credentials were found, but no project to run queries in.",
         )
     client = bigquery.Client(project=project, credentials=credentials)
-    return client, ConnectionInfo(identity=_identity_of(credentials), project=project)
+    return client, ConnectionInfo(identity=identity_of(credentials), project=project)
 
 
-def _identity_of(credentials) -> str:
+def identity_of(credentials) -> str:
     """Describe who the credentials belong to, without failing the connection."""
     email = getattr(credentials, "service_account_email", "") or ""
     if email in ("", "default"):
@@ -97,7 +97,7 @@ def _identity_of(credentials) -> str:
 def parse_dataset(path: str) -> tuple[str, str]:
     """Split "project.dataset" (or "project:dataset") into its two parts."""
     match = re.fullmatch(
-        rf"\s*({_PROJECT_PATTERN})[.:]({_NAME_PATTERN})\s*", path or ""
+        rf"\s*({PROJECT_PATTERN})[.:]({_NAME_PATTERN})\s*", path or ""
     )
     if not match:
         raise DataError(

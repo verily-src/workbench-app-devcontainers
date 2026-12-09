@@ -2,7 +2,9 @@
 
 The user asks a question and it appears in a conversation thread. Answering
 is not connected yet, so every reply says so. A "Data connection" dialog shows
-which identity the app queries as and checks that it can read a dataset.
+which identity the app queries as and checks that it can read a dataset. A
+"Model connection" dialog sends one fixed test prompt to the model and shows
+its reply.
 """
 
 import json
@@ -15,6 +17,11 @@ from pathlib import Path
 import streamlit as st
 
 import data
+
+try:
+    import llm
+except ImportError:  # the model package is missing from this copy of the app
+    llm = None
 
 APP_NAME = "Verily Product Analytics Agent"
 # Shown beside the Verily icon, which already stands for the word "Verily".
@@ -152,6 +159,84 @@ def data_connection_dialog() -> None:
             st.code(result.sql, language="sql")
 
 
+@st.cache_resource(show_spinner=False)
+def model_login():
+    """The environment's Google sign-in. A failure is raised, not remembered."""
+    return llm.login()
+
+
+@st.dialog("Model connection")
+def model_connection_dialog() -> None:
+    """Send one fixed test prompt to the model and show its reply."""
+    if llm is None:
+        st.warning(
+            "The model package is not installed in this copy of the app yet. "
+            "Stop and start the app, then try again."
+        )
+        return
+    try:
+        credentials, identity = model_login()
+    except llm.ModelError as error:
+        st.error(str(error))
+        return
+
+    st.text(f"Model calls run as: {identity}")
+
+    project = st.text_input(
+        "Model project",
+        value=st.session_state.get("model_project", llm.DEFAULT_PROJECT),
+        placeholder="project-id",
+        help="The Google Cloud project your organization uses for model calls.",
+        key="model_project_input",
+    ).strip()
+    region = st.text_input(
+        "Region",
+        value=st.session_state.get("model_region", llm.DEFAULT_REGION),
+        help='"us", or a United States region such as us-east5.',
+        key="model_region_input",
+    ).strip()
+    model = st.text_input(
+        "Model",
+        value=st.session_state.get("model_name", llm.DEFAULT_MODEL),
+        key="model_name_input",
+    ).strip()
+    settings = (project, region, model)
+
+    st.caption(
+        f"Test prompt: “{llm.TEST_PROMPT}” No data from any dataset is sent."
+    )
+
+    if st.button("Send test prompt", type="primary", key="send_test_prompt"):
+        st.session_state.pop("model_reply", None)
+        if not project:
+            st.info(
+                "Enter the model project first. It is the Google Cloud project "
+                "your organization uses for model calls."
+            )
+        else:
+            st.session_state.model_project = project
+            st.session_state.model_region = region
+            st.session_state.model_name = model
+            try:
+                with st.spinner("Waiting for the model"):
+                    reply = llm.run_check(project, region, model, credentials)
+                st.session_state.model_reply = (settings, reply)
+            except llm.ModelError as error:
+                st.error(str(error))
+                if error.detail:
+                    st.caption(f"The service said: {error.detail}")
+
+    sent_with, reply = st.session_state.get("model_reply", (None, None))
+    if reply is None or sent_with != settings:
+        return
+    st.success("The model answered.")
+    st.text(reply.text)
+    st.caption(
+        f"{reply.model} · {reply.seconds:.1f} s · {reply.input_tokens} tokens in, "
+        f"{reply.output_tokens} out · sent to {reply.host}"
+    )
+
+
 def ask(question: str) -> None:
     """Add the question and the placeholder reply to the conversation."""
     question = question.strip()
@@ -176,6 +261,8 @@ with st.container(horizontal=True, vertical_alignment="center", key="topbar"):
     st.html(BRAND_HTML)
     if st.button("Data connection", key="open_data"):
         data_connection_dialog()
+    if st.button("Model connection", key="open_model"):
+        model_connection_dialog()
     if messages:
         st.button("New chat", on_click=start_new_chat, key="new_chat")
 

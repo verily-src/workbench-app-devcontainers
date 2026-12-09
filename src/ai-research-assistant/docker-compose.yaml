@@ -87,7 +87,7 @@ services:
     depends_on:
       - app
 
-  # The NVIDIA AI Research Assistant's page (assistant-ui/README.md), over the OpenCode server
+  # The Research Assistant's page (assistant-ui/README.md), over the OpenCode server
   # in the sandbox. Loopback only: Caddy above is the way in.
   assistant-ui:
     build:

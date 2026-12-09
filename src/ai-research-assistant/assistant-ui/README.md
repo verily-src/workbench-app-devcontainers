@@ -1,6 +1,6 @@
 # Assistant UI
 
-The page people see when they open the app: the NVIDIA AI Research Assistant, a chat over the
+The page people see when they open the app: the Research Assistant, a chat over the
 OpenCode server that runs in the sandbox. It shows what the agent does as it does it: each tool
 call with what was sent and returned, the MCP servers it is connected to, and every request for
 the person's approval.
@@ -11,7 +11,7 @@ two windows onto the same server and the same sessions.
 ```
 browser ──▶ Caddy :8080 ──▶ assistant-ui :9002 (server.py)
                                ├─ /            the page (static/)
-                               ├─ /api/config  the chips and settings (demo.yaml, environment)
+                               ├─ /api/config  the chips and settings (chips.yaml, environment)
                                ├─ /oc/<path>   OpenCode's API, only the calls the page makes
                                └─ /events      OpenCode's event stream, over a websocket
                                                  │
@@ -23,8 +23,7 @@ browser ──▶ Caddy :8080 ──▶ assistant-ui :9002 (server.py)
 |---|---|
 | `server.py` | The server: the page, the proxy to OpenCode, the event relay |
 | `settings.py` | The calls the page may make, the chips file's checks, the event framing. No web framework, so the tests import it |
-| `demo.yaml` | The default chips |
-| `examples/ehr-genomics-chips.yaml` | Chips for the EHR-and-genomes synthetic data |
+| `chips.yaml` | The chips |
 | `static/theme.css` | The brand: colours, fonts, radii. Nothing else |
 | `static/app.js`, `style.css`, `index.html` | The page. No build step |
 | `static/vendor/` | marked 15.0.12 and DOMPurify 3.4.17, copied from npm |
@@ -32,9 +31,9 @@ browser ──▶ Caddy :8080 ──▶ assistant-ui :9002 (server.py)
 
 ## What the page shows
 
-- **Chips to start**: one per starter in `demo.yaml`. Picking one opens a session and sends its prompt.
-- **Chips for what comes next**, above the text box once the assistant has answered: running a
-  registered workflow, and actions the sandbox refuses.
+- **Chips to start**: one per starter in `chips.yaml`. Picking one opens a session and sends its prompt.
+- **Chips for what comes next**, above the text box once the assistant has answered: showing
+  the code, saving a summary, and running a registered workflow.
 - **Tool calls** as cards: the server, the tool, how long it took; open one for what was sent
   and returned.
 - **Approvals**: when OpenCode asks before a call (such as `workflow_job_run`), a card shows
@@ -58,15 +57,13 @@ local development (`dev/run-dev.sh` sets it).
 
 ## Chips
 
-`demo.yaml` has two lists, `starters` and `next_steps`. Each chip is a `label`, a `prompt`
+`chips.yaml` has two lists, `starters` and `next_steps`. Each chip is a `label`, a `prompt`
 (sent as the person's message, word for word), an optional `hint` and an optional `feature`
 (a name from `features.yaml`): such a chip appears only when the access state has that feature
 on. `about` is the text of
 the side panel's last section. A chip without a label or a prompt stops the server at start.
 
-The default chips name no condition, gene, dataset or workflow. `examples/ehr-genomics-chips.yaml`
-holds chips for a workspace with the EHR-and-genomes synthetic data; the image carries it at
-`/opt/assistant-ui/examples/ehr-genomics-chips.yaml`, so `ASSISTANT_DEMO` can point at that path.
+The chips name no condition, gene, dataset or workflow, so they suit any workspace.
 
 ## Settings
 
@@ -74,8 +71,8 @@ holds chips for a workspace with the EHR-and-genomes synthetic data; the image c
 |---|---|---|
 | `OPENCODE_URL` | `http://127.0.0.1:4096` | The OpenCode server. In the app, `http://sandbox-broker:4096` |
 | `ASSISTANT_INPUT` | `free` | `chips` hides the text box, so only the chips send |
-| `ASSISTANT_TITLE` | `NVIDIA AI Research Assistant` | The header and the tab |
-| `ASSISTANT_DEMO` | `demo.yaml` beside the server | The chips file |
+| `ASSISTANT_TITLE` | `Research Assistant` | The header and the tab |
+| `ASSISTANT_CHIPS` | `chips.yaml` beside the server | The chips file |
 | `ASSISTANT_ACCESS` | unset (gate shut) | The access state ("Who sees the page"): a file path, or `open` to turn the gate off. In the app, `/ara/access.json` |
 | `HOST`, `PORT` | `127.0.0.1`, `9002` | Where the server listens |
 
@@ -102,7 +99,7 @@ It starts two things and stops them together:
 - `server.py`.
 
 In a Workbench app, open it through the app's proxy on port 9002. A change to `static/` shows on
-reload; a change to `server.py` or `demo.yaml` needs the script restarted.
+reload; a change to `server.py` or `chips.yaml` needs the script restarted.
 
 ## What the server lets through
 
@@ -129,8 +126,6 @@ refuses a fetch to any other host even if the sanitizer missed one.
 - **A refused action** shows as a failed tool card, marked "blocked" when the error says
   denied, blocked, forbidden or policy. The sandbox's log of allowed and denied connections is
   not shown.
-- **The Parabricks chips** only send their prompts; they do something only when the agent has
-  those tools.
 - **The tools of each MCP server** are not listed, only the ones used: OpenCode's API does not
   return them, and the policy decides which the agent sees.
 - **Approval and question prompts** are shown for the page's own session only. A prompt raised

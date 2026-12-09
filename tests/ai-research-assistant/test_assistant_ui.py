@@ -45,41 +45,30 @@ class AllowedCallsTests(unittest.TestCase):
 
 
 class ChipsFileTests(unittest.TestCase):
-    def test_the_chips_files_load_with_starters_and_next_steps(self):
-        for path in (UI / "demo.yaml", UI / "examples" / "ehr-genomics-chips.yaml"):
-            with self.subTest(path=path.name):
-                demo = settings.load_demo(path)
-                self.assertGreaterEqual(len(demo["starters"]), 3)
-                self.assertGreaterEqual(len(demo["next_steps"]), 3)
-                for chip in demo["starters"] + demo["next_steps"]:
-                    self.assertTrue(chip["label"] and chip["prompt"])
-                    self.assertNotIn("\n", chip["prompt"])
+    def test_the_chips_file_loads_with_starters_and_next_steps(self):
+        chips = settings.load_chips(UI / "chips.yaml")
+        self.assertGreaterEqual(len(chips["starters"]), 3)
+        self.assertGreaterEqual(len(chips["next_steps"]), 3)
+        for chip in chips["starters"] + chips["next_steps"]:
+            self.assertTrue(chip["label"] and chip["prompt"])
+            self.assertNotIn("\n", chip["prompt"])
 
     def test_the_default_chips_name_no_condition_gene_dataset_or_workflow(self):
         import re
-        text = (UI / "demo.yaml").read_text().lower()
+        text = (UI / "chips.yaml").read_text().lower()
         for word in ("ckd", "kidney", "apol1", "pcsk9", "diabet", "ldl", "omop", "sarek", "parabricks", "genome"):
             self.assertNotIn(word, text, word)
         self.assertIsNone(re.search(r"wb-[a-z]+-[a-z]+-[0-9]{4}", text))
-
-    def test_the_ehr_genomics_chips_ask_for_the_registered_workflow_and_drop_the_apol1_check(self):
-        text = (UI / "examples" / "ehr-genomics-chips.yaml").read_text()
-        self.assertIn("registered sarek workflow with Parabricks", text)
-        self.assertNotIn("Who carries APOL1", text)
-        self.assertIn("ASSISTANT_DEMO", text)
-
-    def test_the_image_carries_the_examples(self):
-        self.assertIn("COPY examples ./examples", (UI / "Dockerfile").read_text())
 
     def test_a_chip_without_a_prompt_is_refused(self):
         with tempfile.NamedTemporaryFile("w", suffix=".yaml") as handle:
             handle.write("starters:\n  - label: No prompt\n")
             handle.flush()
             with self.assertRaisesRegex(ValueError, "label and a prompt"):
-                settings.load_demo(handle.name)
+                settings.load_chips(handle.name)
 
     def test_the_text_box_can_be_turned_off_and_a_typo_is_refused(self):
-        env = {"ASSISTANT_DEMO": str(UI / "demo.yaml")}
+        env = {"ASSISTANT_CHIPS": str(UI / "chips.yaml")}
         self.assertEqual(settings.page_config(env)["input"], "free")
         self.assertEqual(settings.page_config({**env, "ASSISTANT_INPUT": "chips"})["input"], "chips")
         with self.assertRaisesRegex(ValueError, "ASSISTANT_INPUT"):
@@ -90,7 +79,7 @@ class AccessTests(unittest.TestCase):
     """The page for a person the app does not let in, and chips tied to features."""
 
     def page(self, state):
-        env = {"ASSISTANT_DEMO": str(UI / "demo.yaml")}
+        env = {"ASSISTANT_CHIPS": str(UI / "chips.yaml")}
         if state is None:
             return settings.page_config(env)
         with tempfile.TemporaryDirectory() as tmp:
@@ -103,7 +92,7 @@ class AccessTests(unittest.TestCase):
         return {c["label"] for c in config["starters"] + config["next_steps"]}
 
     def test_the_word_open_turns_the_gate_off_and_shows_every_chip(self):
-        config = settings.page_config({"ASSISTANT_DEMO": str(UI / "demo.yaml"), "ASSISTANT_ACCESS": "open"})
+        config = settings.page_config({"ASSISTANT_CHIPS": str(UI / "chips.yaml"), "ASSISTANT_ACCESS": "open"})
         self.assertEqual(config["access"]["state"], "open")
         self.assertIn("Which workflows can I run?", self.labels(config))
 
@@ -147,8 +136,8 @@ class AccessTests(unittest.TestCase):
     def test_every_chip_feature_is_one_features_yaml_defines(self):
         features = yaml.safe_load((APP.parents[1] / "features" / "src" / "agent-sandbox" / "config" / "features.yaml")
                                   .read_text())["features"]
-        demo = settings.load_demo(UI / "demo.yaml")
-        for chip in demo["starters"] + demo["next_steps"]:
+        chips = settings.load_chips(UI / "chips.yaml")
+        for chip in chips["starters"] + chips["next_steps"]:
             if chip["feature"]:
                 self.assertIn(chip["feature"], features, chip["label"])
 
@@ -208,7 +197,7 @@ class WiringTests(unittest.TestCase):
 
     def test_the_image_holds_every_file_the_server_reads(self):
         dockerfile = (UI / "Dockerfile").read_text()
-        for name in ("server.py", "settings.py", "demo.yaml", "static"):
+        for name in ("server.py", "settings.py", "chips.yaml", "static"):
             self.assertIn(name, dockerfile)
 
     def test_the_page_uses_relative_paths_only(self):

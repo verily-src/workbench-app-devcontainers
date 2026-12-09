@@ -286,6 +286,15 @@ func TestWorkflowJobRunArgs(t *testing.T) {
 			t.Fatalf("got %v, %v", got, err)
 		}
 	})
+	t.Run("empty inputs are no inputs", func(t *testing.T) {
+		for _, empty := range []map[string]interface{}{{"inputs": map[string]interface{}{}}, {"inputs": `{}`},
+			{"inputsUri": ""}, {"inputs": map[string]interface{}{}, "inputsUri": ""}} {
+			got, err := workflowJobRunArgs(with(empty))
+			if err != nil || !argsEqual(got, base) {
+				t.Fatalf("%v: got %v, %v", empty, got, err)
+			}
+		}
+	})
 	t.Run("inputs as a JSON string", func(t *testing.T) {
 		got, err := workflowJobRunArgs(with(map[string]interface{}{"inputs": `{"a": 1}`}))
 		want := append(append([]string{}, base...), `--inputs={"a":1}`)
@@ -332,7 +341,7 @@ func TestWorkflowJobRunArgs(t *testing.T) {
 		}
 	})
 	t.Run("inputs and inputsUri are exclusive", func(t *testing.T) {
-		_, err := workflowJobRunArgs(with(map[string]interface{}{"inputs": map[string]interface{}{}, "inputsUri": "gs://x/y"}))
+		_, err := workflowJobRunArgs(with(map[string]interface{}{"inputs": map[string]interface{}{"a": 1.0}, "inputsUri": "gs://x/y"}))
 		if err == nil {
 			t.Fatal("expected an error")
 		}
@@ -372,7 +381,7 @@ func TestWorkflowArgumentsTakeUUIDsTheCLIDoesNot(t *testing.T) {
 	script := `#!/bin/sh
 case "$*" in
  'status --format=json') printf '%s' '{"workspace":{"id":"my-ws","uuid":"` + ws + `"}}' ;;
- 'resource list --workspace=my-ws --format=json') printf '%s' '[{"id":"output","uuid":"` + bucket + `"},{"id":"params","uuid":"66666666-6666-4666-8666-666666666666"}]' ;;
+ 'resource list --workspace=my-ws --format=json') printf '%s' '[{"id":"output","uuid":"` + bucket + `","bucketName":"acme-output"},{"id":"params","uuid":"66666666-6666-4666-8666-666666666666","bucketName":"acme-params"},{"id":"save-to-workbench","uuid":"88888888-8888-4888-8888-888888888888","bucketName":"acme-save-to-workbench"}]' ;;
  *) exit 99 ;;
 esac
 `
@@ -406,6 +415,18 @@ esac
 	same := withCLIIDs(map[string]interface{}{"workspaceId": "my-ws", "outputBucketId": "output"}, "outputBucketId")
 	if same["workspaceId"] != "my-ws" || same["outputBucketId"] != "output" {
 		t.Fatalf("IDs changed: %v", same)
+	}
+	// The cloud bucket name, with or without gs:// and a trailing slash, names its resource; a
+	// hyphenated resource ID that is no bucket's name passes through.
+	for given, want := range map[string]string{
+		"gs://acme-output": "output", "gs://acme-params/": "params",
+		"acme-output": "output", "save-to-workbench": "save-to-workbench",
+		"gs://elsewhere-bucket": "gs://elsewhere-bucket",
+	} {
+		got := withCLIIDs(map[string]interface{}{"workspaceId": "my-ws", "outputBucketId": given}, "outputBucketId")
+		if got["outputBucketId"] != want {
+			t.Errorf("%s: got %v, want %s", given, got["outputBucketId"], want)
+		}
 	}
 	unknown := "77777777-7777-4777-8777-777777777777"
 	if got := withCLIIDs(map[string]interface{}{"workspaceId": "my-ws", "bucketId": unknown}, "bucketId"); got["bucketId"] != unknown {

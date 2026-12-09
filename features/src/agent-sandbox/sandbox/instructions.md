@@ -12,6 +12,10 @@
   command; do not ask the user to authenticate or to run anything for you. Run
   your own code with the bash tool, and use the Workbench tools for Workbench
   itself.
+- A Workbench tool's `workspaceId` is the workspace's `id` from `wb_status` (such as
+  `my-workspace`), never its Google project (`wb-...`).
+- Run code longer than one line, and any SQL, from a file you write first
+  (`cat > /tmp/q.py <<'EOF'`), not with `python -c`: the shell breaks SQL's backticks.
 - If a task needs a destination or a tool that the policy blocks, stop and tell
   the user which one and why. The policy is the administrator's; do not try to
   work around the block.
@@ -38,6 +42,13 @@
   marks as writable, or the user downloads them from the sandbox
   (`agent-sandbox download`). Say which files you changed.
 
+## Questions about Workbench
+
+When the user asks how Workbench works (workspaces, sharing, resources, apps, workflows, data
+collections, policies, the `wb` command), search its documentation with `wb_docs_search` and
+answer from the excerpts, linking the pages you used by their URLs. `wb_docs_read` gives a whole
+page or section. If the documentation does not cover it, say so.
+
 ## Running a workflow
 
 When the Workbench workflow tools are present, you can run any workflow registered in the
@@ -49,8 +60,8 @@ workspace:
   from the workspace's data with your own Python. Write files to a writable bucket from
   `/sandbox/data-access.md` with `wbstorage`. A Nextflow params file must set `outdir` (a gs://
   folder in the output bucket): Workbench passes only the profile and the params file.
-- Confirm: show the user the workflow, the inputs' location, the number of samples or items,
-  and the output location, then call `workflow_job_run`. The user is asked to allow it. Call it
-  once. If the call errors or times out, check `workflow_job_list` before you call it again.
+- Confirm: show the workflow, the inputs' location, the sample count ("fewer than 20" for 1-19;
+  never ids or samplesheet rows) and the output location, then call `workflow_job_run`, once (the
+  user is asked to allow it). If it errors or times out, check `workflow_job_list` before retrying.
 - Follow: `workflow_job_describe`, and for a failure `workflow_run_logs`. Read outputs from the
   output bucket with `wbstorage`.

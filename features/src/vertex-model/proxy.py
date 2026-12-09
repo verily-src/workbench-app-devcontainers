@@ -9,8 +9,7 @@ the app's Google credential, which never enters the sandbox, and sends each chat
 
 With VERTEX_ENDPOINT_URL set (an endpoint's OpenAI base, `.../endpoints/<id>/invoke/v1`, which
 `proxy.py find-endpoint` prints), requests go to that endpoint as they are, but for the model name:
-it runs vLLM, and the cohort designer calls it here with its usual provider. Otherwise they go to
-Gemini's OpenAI-compatible endpoint, and the designer runs on its own Gemini provider instead.
+it runs vLLM. Otherwise they go to Gemini's OpenAI-compatible endpoint.
 
 Gemini returns a thought signature with the first tool call of each step and refuses the next turn
 if the call comes back without it. Clients written for vLLM drop it, so this server keeps each

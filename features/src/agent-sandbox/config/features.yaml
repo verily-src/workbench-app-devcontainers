@@ -4,18 +4,10 @@
 version: 1
 
 features:
-  cohort_designer:
-    tier: beta
-    description: Design and lock cohorts on the workspace's datasets.
-    servers: [cohort]
   workflow_runs:
     tier: beta
     description: List, run and follow the workspace's registered workflows.
     tool_groups: [workflows]
-  kumo_forecast:
-    tier: beta
-    description: Forecast outcomes for a locked cohort with Kumo.
-    servers: [forecast]
   vertex_model:
     tier: alpha
     description: >-

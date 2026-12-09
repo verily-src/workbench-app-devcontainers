@@ -155,7 +155,6 @@
     $("stop").hidden = !state.busy;
     $("send").disabled = state.busy;
     drawChips();
-    // The designer's decision buttons show only while the agent waits on the person.
     if (!state.frame) state.frame = requestAnimationFrame(draw);
   }
 
@@ -277,7 +276,7 @@
     return details;
   }
 
-  // "cohort_send_message" is the cohort server's send_message; a tool of no server is OpenCode's own.
+  // "wb_status" is the wb server's status; a tool of no server is OpenCode's own.
   function toolName(tool) {
     var names = Object.keys(state.servers).sort(function (a, b) { return b.length - a.length; });
     for (var i = 0; i < names.length; i++) {
@@ -299,52 +298,7 @@
     return JSON.stringify(parsed, null, 2);
   }
 
-  function isWait(part) { return /(^|_)wait_for_reply$/.test(part.tool || ""); }
-
-  // Repeated waits on a working designer fold into the last one. Returns part id -> the number
-  // of waits it stands for, and the ids folded away.
-  function foldWaits() {
-    var hidden = new Set(), counts = new Map(), run = [];
-    var close = function () {
-      if (run.length > 1) {
-        run.slice(0, -1).forEach(function (part) { hidden.add(part.id); });
-        counts.set(run[run.length - 1].id, run.length);
-      }
-      run = [];
-    };
-    ordered().forEach(function (entry) {
-      if (entry.info.role === "user") return close();
-      partsOf(entry).forEach(function (part) {
-        if (part.type === "tool" && isWait(part)) return run.push(part);
-        if (part.type === "tool" || (part.type === "text" && (part.text || "").trim())) close();
-      });
-    });
-    close();
-    return { hidden: hidden, counts: counts };
-  }
-
-  function funnel(rows) {
-    if (!Array.isArray(rows) || !rows.length) return null;
-    var items = rows.map(function (row) {
-      if (!row || typeof row !== "object") return null;
-      var n = [row.n, row.count, row.remaining, row.people].find(function (v) { return typeof v === "number"; });
-      var label = [row.step, row.label, row.name, row.criterion].find(function (v) { return typeof v === "string"; });
-      return n === undefined || !label ? null : { n: n, label: label };
-    });
-    if (items.indexOf(null) >= 0) return null;
-    var top = Math.max.apply(null, items.map(function (i) { return i.n; })) || 1;
-    var box = el("div", "funnel");
-    items.forEach(function (item) {
-      var row = el("div", "funnel-row"), bar = el("div", "funnel-bar"), fill = el("i");
-      fill.style.width = Math.max(1, (100 * item.n) / top) + "%";
-      bar.append(fill, el("span", null, item.label));
-      row.append(bar, el("div", "funnel-n", item.n.toLocaleString()));
-      box.append(row);
-    });
-    return box;
-  }
-
-  function toolCard(part, count) {
+  function toolCard(part) {
     var s = part.state || {}, named = toolName(part.tool || "");
     var card = keepOpen(el("details", "tool" + (s.status === "error" ? " error" : "")), part.id);
     var summary = el("summary");
@@ -358,7 +312,6 @@
       var first = Object.values(s.input).find(function (v) { return typeof v === "string" && v; });
       if (first) note = first;
     }
-    if (count > 1) note = (note ? note + " · " : "") + "waited " + count + " times";
     summary.append(el("span", "tool-note", note));
 
     var stateBox = el("span", "tool-state");
@@ -380,15 +333,10 @@
     if (s.status === "error") body.append(el("h4", null, "Error"), el("pre", null, s.error || ""));
     if (s.status === "completed") body.append(el("h4", null, "Returned"), el("pre", null, pretty(s.output)));
     card.append(body);
-
-    var chart = output && typeof output === "object" ? funnel(output.funnel) : null;
-    if (!chart) return card;
-    var wrap = el("div");
-    wrap.append(card, chart);
-    return wrap;
+    return card;
   }
 
-  function drawMessage(entry, fold) {
+  function drawMessage(entry) {
     var node = el("div", "msg msg-" + (entry.info.role || "assistant"));
     var parts = partsOf(entry);
     if (entry.info.role === "user") {
@@ -405,8 +353,8 @@
         var details = keepOpen(el("details", "thinking"), part.id);
         details.append(el("summary", null, "Thinking"), markdown(part.text));
         node.append(details);
-      } else if (part.type === "tool" && !fold.hidden.has(part.id)) {
-        node.append(toolCard(part, fold.counts.get(part.id) || 1));
+      } else if (part.type === "tool") {
+        node.append(toolCard(part));
       }
     });
     if (entry.info.error) node.append(el("div", "error", errorText(entry.info.error)));
@@ -424,11 +372,11 @@
 
   function draw() {
     state.frame = 0;
-    var stick = nearBottom(), fold = foldWaits(), list = $("messages");
+    var stick = nearBottom(), list = $("messages");
     var order = ordered();
     state.dirty.forEach(function (id) {
       var old = state.nodes.get(id), entry = state.messages.get(id);
-      var fresh = entry ? drawMessage(entry, fold) : null;
+      var fresh = entry ? drawMessage(entry) : null;
       if (fresh) fresh.dataset.id = id;
       if (old && fresh) old.replaceWith(fresh);
       else if (old) old.remove();
@@ -441,9 +389,7 @@
       if (fresh) state.nodes.set(id, fresh); else state.nodes.delete(id);
     });
     state.dirty.clear();
-    var decision = state.busy || state.permissions.size ? null : pendingDecision();
-    if ((state.permissions.size && promptInputs() !== state.shownInputs) ||
-        (decision ? decision.key : "") !== (state.shownDecision || "")) drawPrompts();
+    if (state.permissions.size && promptInputs() !== state.shownInputs) drawPrompts();
     drawChips(); drawUsed();
     if (stick) scrollDown(true);
   }
@@ -554,95 +500,7 @@
       card.append(actions);
       box.append(card);
     });
-    drawDecision(box);
     drawChips(); scrollDown(box.childNodes.length > 0);
-  }
-
-  // The designer's latest decision for the person: the last cohort call of the session, when it
-  // is a wait_for_reply that came back awaiting approval or with choices, and the person has not
-  // answered since. Its buttons send the answer as the person's message; the agent relays it.
-  function pendingDecision() {
-    var order = ordered();
-    for (var i = order.length - 1; i >= 0; i--) {
-      var entry = order[i];
-      if (entry.info.role === "user") return null;
-      var parts = partsOf(entry);
-      for (var j = parts.length - 1; j >= 0; j--) {
-        var part = parts[j];
-        if (part.type !== "tool" || toolName(part.tool || "").server !== "cohort") continue;
-        if (!isWait(part) || !part.state || part.state.status !== "completed") return null;
-        var out = parseJson(part.state.output);
-        if (out && out.status === "awaiting_approval") return { kind: "approval", key: part.id, request: out.approval_request || {} };
-        if (out && out.status === "idle" && out.choices && out.choices.text) return { kind: "choices", key: part.id, text: out.choices.text };
-        return null;
-      }
-    }
-    return null;
-  }
-
-  // "1. question" lines, each followed by indented "a. reading" lines.
-  function parseChoices(text) {
-    var choices = [];
-    (text || "").split("\n").forEach(function (line) {
-      var q = line.match(/^(\d+)\.\s+(.+)$/), o = line.match(/^\s+([a-z])\.\s+(.+)$/);
-      if (q) choices.push({ number: q[1], text: q[2], options: [] });
-      else if (o && choices.length) choices[choices.length - 1].options.push({ letter: o[1], text: o[2] });
-    });
-    return choices.filter(function (c) { return c.options.length; });
-  }
-
-  function answer(text) {
-    send(text);
-    $("input").value = "";
-  }
-
-  function drawDecision(box) {
-    var decision = state.busy || state.permissions.size ? null : pendingDecision();
-    state.shownDecision = decision ? decision.key : "";
-    if (!decision) return;
-    var card = el("div", "ask decision"), actions = el("div", "ask-actions");
-    if (decision.kind === "approval") {
-      var op = decision.request.operation === "lock" ? "Lock the cohort?" : "Approve this change?";
-      card.append(el("h3", null, "The cohort designer needs your decision"), el("p", null, op));
-      var approve = el("button", "btn btn-primary", "Approve"), deny = el("button", "btn btn-deny", "Deny");
-      approve.addEventListener("click", function () { answer("Approve."); });
-      deny.addEventListener("click", function () {
-        var why = $("input").value.trim();
-        answer(why ? "Deny: " + why : "Deny.");
-      });
-      card.append(el("p", "muted", "To say why you deny, type it in the box first."));
-      actions.append(approve, deny);
-    } else {
-      var choices = parseChoices(decision.text), picks = {};
-      card.append(el("h3", null, "The cohort designer asks you to choose"));
-      choices.forEach(function (choice) {
-        var group = el("div", "q");
-        group.append(el("div", "q-title", choice.number + ". " + choice.text));
-        var row = el("div", "ask-actions");
-        choice.options.forEach(function (option) {
-          var label = option.letter + ". " + option.text.replace(/\s*\(built\)\s*$/, "") + (/\(built\)\s*$/.test(option.text) ? " (as built)" : "");
-          var button = el("button", "btn btn-outline", label);
-          button.addEventListener("click", function () {
-            picks[choice.number] = option.letter;
-            row.querySelectorAll("button").forEach(function (b) { b.className = "btn btn-outline"; });
-            button.className = "btn btn-primary";
-          });
-          row.append(button);
-        });
-        group.append(row);
-        card.append(group);
-      });
-      var sendPicks = el("button", "btn btn-primary", "Send my choices"), built = el("button", "btn btn-outline", "Keep all as built");
-      sendPicks.addEventListener("click", function () {
-        var codes = choices.map(function (c) { return picks[c.number] ? c.number + picks[c.number] : c.number + " as built"; });
-        var words = $("input").value.trim();
-        answer(codes.join(", ") + (words ? ". " + words : ""));
-      });
-      built.addEventListener("click", function () { answer("as built"); });
-      actions.append(sendPicks, built);
-    }
-    card.append(actions);
-    box.append(card);
   }
 
   function drawServers() {

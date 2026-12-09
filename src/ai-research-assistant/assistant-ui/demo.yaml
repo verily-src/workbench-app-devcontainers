@@ -8,11 +8,11 @@ starters:
     hint: The workspace's datasets and buckets
     prompt: >
       What data does this workspace have? List its datasets and buckets and say what each holds.
-  - label: Design a cohort
-    feature: cohort_designer
-    hint: The assistant asks which population
+  - label: Describe a dataset
+    hint: Its tables and columns
     prompt: >
-      I want to design a cohort. Ask me which population I am interested in.
+      Describe one of this workspace's datasets: its tables, what each holds and its main columns.
+      Ask me which dataset if there is more than one.
   - label: Which workflows can I run?
     feature: workflow_runs
     hint: The workflows registered here
@@ -20,17 +20,6 @@ starters:
       Which workflows are registered in this workspace, and what does each one do?
 
 next_steps:
-  - label: Lock the cohort
-    feature: cohort_designer
-    hint: Freeze it for analysis
-    prompt: >
-      Lock the cohort as it stands now.
-  - label: Forecast with Kumo
-    feature: kumo_forecast
-    hint: Who is at risk next
-    prompt: >
-      Use Kumo to forecast an outcome for this cohort. Ask me which outcome and as of when, and
-      tell me what the people at highest risk have in common.
   - label: Run a workflow on this cohort
     feature: workflow_runs
     hint: A registered workflow

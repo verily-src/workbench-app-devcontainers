@@ -134,8 +134,6 @@ class AccessWiringTests(unittest.TestCase):
         self.assertNotIn("ARA_ALPHA_GROUP", start)
         self.assertIn("resolve --config-dir /opt/agent-sandbox/config", start)
         self.assertLess(start.index("check_access || access_rc=$?"), start.rindex("start_once"))
-        self.assertIn("if feature_on cohort_designer && ! sudo", start)
-        self.assertIn("if feature_on kumo_forecast && ! sudo", start)
         # The sandbox is created inside start_assistant only.
         body = start[start.index("start_assistant() {"):start.index("\n}\n", start.index("start_assistant() {"))]
         self.assertIn("agent-sandbox web", body)
@@ -280,7 +278,7 @@ class AccessWiringTests(unittest.TestCase):
         self.assertIn(f'${{OPENCODE_URL:-{ui}}}', fn)
 
     def test_a_server_that_comes_up_late_is_reconnected(self):
-        """On a restart Kumo listens minutes after the sandbox is back: one reconnect is too early."""
+        """On a restart a server can listen minutes after the sandbox is back: one reconnect is too early."""
         import subprocess
         import tempfile
         start = (APP / "start-services.sh").read_text()

@@ -110,12 +110,6 @@ details.tool.error { border-color: var(--danger); background: var(--danger-tint)
 .tool-body h4 { margin: 0.3rem 0 0.2rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
 .tool-body pre { margin: 0; font-family: var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 18rem; overflow-y: auto; }
 
-.funnel { margin: 0.4rem 0 0.2rem; }
-.funnel-row { display: grid; grid-template-columns: minmax(0, 1fr) 5rem; gap: 0.5rem; align-items: center; margin-bottom: 0.3rem; font-size: 0.82rem; }
-.funnel-bar { background: var(--primary-tint); border-radius: var(--radius-sm); position: relative; padding: 0.25rem 0.5rem; overflow: hidden; }
-.funnel-bar span { position: relative; }
-.funnel-bar i { position: absolute; inset: 0 auto 0 0; background: var(--primary-light); opacity: 0.55; }
-.funnel-n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 
 .ask { border: 1px solid var(--warn-border); background: var(--warn-tint); border-radius: var(--radius-lg);
        padding: 0.8rem 1rem; margin: 0.6rem auto; }

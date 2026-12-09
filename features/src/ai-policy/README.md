@@ -84,8 +84,7 @@ OpenShell rules see the method and the path, not the request body or headers.
   ancestor's. OpenCode is named on the model and MCP endpoints, so every program the agent runs
   from OpenCode's shell reaches them too: a script can call an MCP tool directly. The tool rules
   still allow and deny tools by name, but a tool behind OpenCode's permission prompt (a catalog's
-  `ask`, such as the designer's `respond_approval` or `workflow_job_run`) is not asked about when
-  called that way.
+  `ask`, such as `workflow_job_run`) is not asked about when called that way.
 
 For the first three, the bound is Workbench: IAM, read-only resources and data policies. Keep
 the app's identity narrow. For the last, a permission prompt is a check on the model, not a

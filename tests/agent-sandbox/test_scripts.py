@@ -22,7 +22,7 @@ class InstructionsTests(unittest.TestCase):
 
     def test_the_agent_is_told_to_reach_mcp_servers_only_through_its_tools(self):
         """OpenShell lets every program OpenCode runs reach the MCP servers (an ancestor authorizes a
-        connection); an agent whose cohort tools failed wrote its own client for the designer."""
+        connection); an agent whose tools failed once wrote its own client for a server."""
         text = (SANDBOX / "sandbox" / "instructions.md").read_text()
         self.assertIn("Never call their URLs from your own code", text)
 

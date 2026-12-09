@@ -11,11 +11,8 @@ Both are for alpha users only, and neither inside a data perimeter (the ai-polic
 - **A Nemotron endpoint in the workspace's project** (first choice): Super VL served
   by vLLM on a dedicated Vertex AI endpoint that a workspace owner deploys once with
   `deploy-endpoint.sh` (below). Every alpha user's app in the workspace without the GPUs uses it. The endpoint
-  runs vLLM, so requests go on unchanged but for the model's name, and the cohort designer calls
-  this server with its usual provider, as it calls vLLM.
+  runs vLLM, so requests go on unchanged but for the model's name.
 - **Gemini** (when there is no endpoint): Vertex AI's OpenAI-compatible endpoint.
-  The cohort designer does not use this server then: `start-services.sh` starts the designer on its
-  own Gemini provider, which shapes the designer's tool schemas the way Gemini takes them.
 
 | File | What it is |
 |---|---|
@@ -40,7 +37,7 @@ alpha `vertex_model` feature; the ai-policy README).
 | `VERTEX_LOCATION` | `global` | The Vertex AI location; Gemini 3.x answers in `global` |
 | `GOOGLE_CLOUD_PROJECT` | the VM's project | The project billed and called |
 | `VLLM_PORT`, `VLLM_BIND_ADDRESS` | `8000`, `127.0.0.1` | Where it listens: vLLM's settings |
-| `VLLM_CONTEXT_LENGTH` | `262144` | Reported in `/v1/models`; the agent and the designer size their budgets from it. With an endpoint, the endpoint's own `max_model_len` |
+| `VLLM_CONTEXT_LENGTH` | `262144` | Reported in `/v1/models`; the agent sizes its budget from it. With an endpoint, the endpoint's own `max_model_len` |
 
 ## A Nemotron endpoint
 

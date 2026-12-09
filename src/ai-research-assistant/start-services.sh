@@ -83,11 +83,9 @@ start_assistant() {
   }
   echo "Model: ${backend} ($(jq -r '.model.reason' "${ACCESS_STATE}"))."
 
-  designer_provider=""
   case "${backend}" in
     endpoint)
       # The vertex-model feature answers on vLLM's port with the endpoint's model, no GPU needed.
-      # The endpoint runs vLLM, so the cohort designer keeps its usual provider, on that port.
       export VLLM_MODEL="${endpoint_model}" VERTEX_MODEL="${endpoint_model}"
       VERTEX_ENDPOINT_URL="$(jq -r '.url' <<< "${endpoint}")"
       export VERTEX_ENDPOINT_URL
@@ -107,10 +105,8 @@ start_assistant() {
       ;;
     vertex)
       # The vertex-model feature answers on vLLM's port with that Gemini model, no GPU needed,
-      # and the model's name below is that one. The cohort designer then runs on its own
-      # Gemini provider instead (its README).
+      # and the model's name below is that one.
       export VLLM_MODEL="${VERTEX_MODEL}"
-      designer_provider="gemini"
       sudo -H -u "${USER_NAME}" \
         --preserve-env=VERTEX_MODEL,VERTEX_LOCATION,GOOGLE_CLOUD_PROJECT,VLLM_PORT,VLLM_BIND_ADDRESS,VLLM_CONTEXT_LENGTH \
         /opt/vertex-model/start-server.sh || {
@@ -140,23 +136,6 @@ start_assistant() {
       ;;
   esac
 
-  # The cohort designer, on the model just started and the workspace's datasets. Best effort: a
-  # workspace with no BigQuery dataset has nothing for it to read, and the app works without it.
-  # The model's name goes by `env`, so the designer gets the one exported above whatever sudo keeps
-  # of the environment.
-  if feature_on cohort_designer && ! sudo -H -u "${USER_NAME}" --preserve-env=VLLM_PORT,VLLM_CONTEXT_LENGTH,COHORT_DESIGNER_DATASETS \
-      env VLLM_MODEL="${VLLM_MODEL}" COHORT_DESIGNER_PROVIDER="${designer_provider}" \
-      COHORT_DESIGNER_REGION="${VERTEX_LOCATION:-global}" /opt/cohort-designer/start-server.sh; then
-    echo "The cohort designer is not running; see ${USER_HOME_DIR}/.cohort-designer/server.log, then run /opt/cohort-designer/start-server.sh." >&2
-  fi
-
-  # The Kumo forecast server, which reads the designer's locked cohorts. Best effort, as above.
-  if feature_on kumo_forecast && ! sudo -H -u "${USER_NAME}" \
-      --preserve-env=KUMO_FORECAST_GPU_GB,KUMO_FORECAST_CONTEXT,KUMO_FORECAST_ESTIMATORS,KUMO_FORECAST_MAX_ROWS,KUMO_FORECAST_BILLING_PROJECT,KUMO_FORECAST_SMALL_CELL \
-      /opt/kumo-forecast/start-server.sh; then
-    echo "The Kumo forecast server is not running; see ${USER_HOME_DIR}/.kumo-forecast/server.log, then run /opt/kumo-forecast/start-server.sh." >&2
-  fi
-
   # Create the sandbox and forward its web UI now, so opening the app does not wait on a first
   # `opencode`. Best effort: any later agent-sandbox command re-establishes the forward.
   if ! sudo -H -u "${USER_NAME}" --preserve-env=APP_USER_HOME,AGENT_BROKER,AGENT_MODEL_COMMAND,VERTEX_MODEL,VLLM_MODEL \
@@ -168,8 +147,7 @@ start_assistant() {
 }
 
 # OpenCode in the sandbox connects to the MCP servers once, when it starts, and does not retry. On a
-# restart the sandbox can come back before the servers above are up (Kumo takes minutes to load),
-# and their tools stay off. Once OpenCode answers (up to 3 min), reconnect each server it marks
+# restart the sandbox can come back before the servers it uses are up, and their tools stay off. Once OpenCode answers (up to 3 min), reconnect each server it marks
 # failed, and keep trying those that still fail every 30 s, up to 10 attempts (about 4.5 min plus
 # the time each attempt takes). Best effort.
 reconnect_tools() {

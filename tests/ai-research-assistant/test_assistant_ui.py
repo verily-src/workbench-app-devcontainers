@@ -105,7 +105,7 @@ class AccessTests(unittest.TestCase):
     def test_the_word_open_turns_the_gate_off_and_shows_every_chip(self):
         config = settings.page_config({"ASSISTANT_DEMO": str(UI / "demo.yaml"), "ASSISTANT_ACCESS": "open"})
         self.assertEqual(config["access"]["state"], "open")
-        self.assertIn("Forecast with Kumo", self.labels(config))
+        self.assertIn("Which workflows can I run?", self.labels(config))
 
     def test_an_unset_or_empty_access_state_keeps_the_gate_shut(self):
         for value in (None, ""):
@@ -138,11 +138,10 @@ class AccessTests(unittest.TestCase):
         self.assertEqual(self.page({"status": "error"})["access"]["title"], "Checking your access")
 
     def test_an_admitted_person_sees_only_the_chips_of_their_features(self):
-        features = {"cohort_designer": True, "workflow_runs": True, "kumo_forecast": False, "vertex_model": False}
+        features = {"workflow_runs": False, "vertex_model": False}
         config = self.page({"status": "ok", "tier": "beta", "features": features, "model": {"backend": "vllm"}})
         self.assertEqual(config["access"]["state"], "ok")
-        self.assertNotIn("Forecast with Kumo", self.labels(config))
-        self.assertIn("Design a cohort", self.labels(config))
+        self.assertNotIn("Which workflows can I run?", self.labels(config))
         self.assertIn("What data is here?", self.labels(config), "a chip with no feature is always shown")
 
     def test_every_chip_feature_is_one_features_yaml_defines(self):

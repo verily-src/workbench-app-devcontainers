@@ -26,10 +26,6 @@ services:
       - "127.0.0.1:8000:8000"
       # The Workbench MCP server, for the sandbox, the same way. Loopback only.
       - "127.0.0.1:9242:9242"
-      # The cohort designer's MCP server, for the sandbox, the same way. Loopback only.
-      - "127.0.0.1:9243:9243"
-      # The Kumo forecast MCP server, for the sandbox, the same way. Loopback only.
-      - "127.0.0.1:9244:9244"
     environment:
       USER: "abc"
       DEFAULT_WORKSPACE: "/config"
@@ -48,7 +44,7 @@ services:
       VLLM_EXTRA_ARGS: ""
       # The Gemini model on Vertex AI (the vertex-model feature) the app serves in place of vLLM
       # when this machine cannot run VLLM_MODEL and the person has the vertex_model feature
-      # (start-services.sh). The agent and the cohort designer use it as they use vLLM.
+      # (start-services.sh). The agent uses it as it uses vLLM.
       VERTEX_MODEL: "gemini-3.5-flash"
       VERTEX_LOCATION: "global"
       # A Nemotron endpoint on Vertex AI in the workspace's project, ahead of Gemini, for a person
@@ -63,11 +59,6 @@ services:
       # The broker below gets the same two values.
       AGENT_MODEL_URL: "http://host.openshell.internal:8000/v1"
       AGENT_MCP_URL: "http://host.openshell.internal:9242"
-      AGENT_MCP_SERVERS: "cohort=http://host.openshell.internal:9243/mcp forecast=http://host.openshell.internal:9244/mcp"
-      # Optional: a project.dataset (comma-separated for several) that narrows what the cohort
-      # designer reads. It must be a workspace resource, or the designer does not start. Empty
-      # reads every dataset the workspace lists.
-      COHORT_DESIGNER_DATASETS: ""
       # Prints the model the harness uses: the one start-services.sh chose.
       AGENT_MODEL_COMMAND: "/opt/ai-policy/access.py model-name --state /config/.ara/access.json"
       # Who may use the assistant and which features they get (the ai-policy README, "Access and
@@ -189,7 +180,6 @@ services:
       AGENT_MODEL_URL: "http://host.openshell.internal:8000/v1"
       AGENT_CONTEXT_LENGTH: "262144"
       AGENT_MCP_URL: "http://host.openshell.internal:9242"
-      AGENT_MCP_SERVERS: "cohort=http://host.openshell.internal:9243/mcp forecast=http://host.openshell.internal:9244/mcp"
       # No sandbox for a person the app does not admit; features off for them stay out of it.
       AGENT_ACCESS_STATE: "/config/.ara/access.json"
     networks:

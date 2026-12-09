@@ -35,16 +35,6 @@
         "./.devcontainer/features/opencode-harness": {
             "username": "abc",
             "userHomeDir": "/config"
-        },
-        "./.devcontainer/features/cohort-designer": {
-            "username": "abc",
-            "userHomeDir": "/config",
-            "bindAddress": "0.0.0.0"
-        },
-        "./.devcontainer/features/kumo-forecast": {
-            "username": "abc",
-            "userHomeDir": "/config",
-            "bindAddress": "0.0.0.0"
         }
     },
     "remoteUser": "root",

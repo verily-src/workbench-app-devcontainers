@@ -88,7 +88,7 @@ OPENSHELL_TELEMETRY_ENABLED=false openshell --version
 mkdir -p "${INSTALL_DIR}/harnesses" "${INSTALL_DIR}/mcp.d"
 cp "${FEATURE_DIR}/agent-sandbox.sh" "${FEATURE_DIR}/selftest.sh" "${FEATURE_DIR}/broker-client.sh" "${FEATURE_DIR}/harness.py" "${FEATURE_DIR}/tool-groups.yaml" "${INSTALL_DIR}/"
 rm -rf "${INSTALL_DIR}/config" "${INSTALL_DIR}/broker" "${INSTALL_DIR}/sandbox"
-cp -r "${FEATURE_DIR}/config" "${FEATURE_DIR}/broker" "${FEATURE_DIR}/sandbox" "${INSTALL_DIR}/"
+cp -R "${FEATURE_DIR}/config" "${FEATURE_DIR}/broker" "${FEATURE_DIR}/sandbox" "${INSTALL_DIR}/"
 chmod +x "${INSTALL_DIR}"/*.sh "${INSTALL_DIR}"/harness.py "${INSTALL_DIR}"/broker/*.sh "${INSTALL_DIR}"/sandbox/*.py
 chmod 644 "${INSTALL_DIR}/broker/sshd_config"
 ln -sf "${INSTALL_DIR}/agent-sandbox.sh" /usr/local/bin/agent-sandbox

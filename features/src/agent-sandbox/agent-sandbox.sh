@@ -281,7 +281,7 @@ ensure_provider() {
   if openshell provider get "${PROVIDER}" > /dev/null 2>&1; then
     return 0
   fi
-  if ! openshell provider list-profiles 2> /dev/null | grep -q '^google-cloud '; then
+  if ! openshell provider list-profiles 2> /dev/null | grep '^google-cloud ' >/dev/null; then
     openshell profile import --file "${GOOGLE_PROFILE}" --global > /dev/null
   fi
   local project="${GOOGLE_CLOUD_PROJECT:-$(workspace_project)}"

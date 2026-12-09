@@ -76,7 +76,7 @@ containers_json=$(
 # --- Proxy request rate (last 1m) ---
 proxy_requests_1m=0
 CONTAINER_NAME="proxy-agent"
-if docker container inspect -f '{{.State.Running}}' "${CONTAINER_NAME}" 2>/dev/null | grep -q true; then
+if docker container inspect -f '{{.State.Running}}' "${CONTAINER_NAME}" 2>/dev/null | grep true >/dev/null; then
   proxy_requests_1m=$(docker logs --since 60s "${CONTAINER_NAME}" 2>&1 \
     | grep -c 'Forwarded request to backend' || true)
 fi

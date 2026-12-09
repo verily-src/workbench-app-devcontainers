@@ -45,7 +45,7 @@ status_text="$(
     echo "gateway: ${OPENSHELL_GATEWAY_ENDPOINT:-unset}"
     echo "account abc: $(getent shadow abc | cut -d: -f2 | sed 's/^\*$/unlocked, no password/; s/^!.*/LOCKED/')"
     if [[ -f /config/openshell/broker.pub ]]; then
-      if su -s /bin/sh nobody -c '/opt/agent-sandbox/broker/authorized-keys.sh abc' | grep -q 'restrict,pty'; then
+      if su -s /bin/sh nobody -c '/opt/agent-sandbox/broker/authorized-keys.sh abc' | grep 'restrict,pty' >/dev/null; then
         echo "app key: /config/openshell/broker.pub readable and accepted"
       else
         echo "app key: /config/openshell/broker.pub present but not readable or not a key sshd takes"

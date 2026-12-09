@@ -42,7 +42,7 @@ function get_env_vars() {
     fi
     readonly WSM_API_URL
 
-    if wb auth status 2>&1 | grep -q "NO USER LOGGED IN"; then
+    if wb auth status 2>&1 | grep "NO USER LOGGED IN" >/dev/null; then
         echo "You are not logged in. Please run 'wb auth login' to log in." >&2
         return 1
     fi

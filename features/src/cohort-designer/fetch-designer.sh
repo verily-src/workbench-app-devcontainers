@@ -15,7 +15,7 @@ readonly DEST="${3:?Usage: fetch-designer.sh <release> <sha256> <dest>}"
 readonly TRANSFER=(--connect-timeout 10 --max-time 900)
 readonly METADATA="http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
 
-if [[ -f "${DEST}" ]] && sha256sum "${DEST}" | grep -q "^${SHA256} "; then
+if [[ -f "${DEST}" ]] && sha256sum "${DEST}" | grep "^${SHA256} " >/dev/null; then
   exit 0
 fi
 mkdir -p "$(dirname "${DEST}")"

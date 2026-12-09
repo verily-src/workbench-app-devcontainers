@@ -84,7 +84,7 @@ fi
 # Copy skill files to installation directory
 if [[ -d "${FEATURE_DIR}/skills" ]]; then
     mkdir -p "${LLM_CONTEXT_DIR}/skills"
-    cp -r "${FEATURE_DIR}/skills/." "${LLM_CONTEXT_DIR}/skills/"
+    cp -R "${FEATURE_DIR}/skills/." "${LLM_CONTEXT_DIR}/skills/"
     echo "Copied skill files to ${LLM_CONTEXT_DIR}/skills"
 else
     echo "Warning: skills directory not found in ${FEATURE_DIR}"
@@ -93,7 +93,7 @@ fi
 # Copy app templates to installation directory
 if [[ -d "${FEATURE_DIR}/templates" ]]; then
     mkdir -p "${LLM_CONTEXT_DIR}/templates"
-    cp -r "${FEATURE_DIR}/templates/." "${LLM_CONTEXT_DIR}/templates/"
+    cp -R "${FEATURE_DIR}/templates/." "${LLM_CONTEXT_DIR}/templates/"
     echo "Copied app templates to ${LLM_CONTEXT_DIR}/templates"
 else
     echo "Warning: templates directory not found in ${FEATURE_DIR}"

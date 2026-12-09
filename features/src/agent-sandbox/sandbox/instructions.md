@@ -42,6 +42,18 @@
   marks as writable, or the user downloads them from the sandbox
   (`agent-sandbox download`). Say which files you changed.
 
+## Data use rules
+
+- Never generate synthetic, fake, simulated or example data about people: no made-up
+  participants, patients, records or values, not even as a sample, a placeholder, a test or a
+  way to make a small cohort bigger. Do not impute or invent rows to raise a count.
+- Never mix generated values with the workspace's data, and never write generated data to the
+  workspace.
+- If the user asks for such data, refuse. Say that made-up data about people breaks the data
+  use rules, because it can be mixed with or mistaken for real data. Offer to work with the
+  workspace's real data instead, for example a query that returns its schema or counts of 20 or
+  more.
+
 ## Questions about Workbench
 
 When the user asks how Workbench works (workspaces, sharing, resources, apps, workflows, data

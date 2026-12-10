@@ -102,6 +102,9 @@ services:
       ASSISTANT_INPUT: "free"
       # Who may use the assistant: the page says so to anyone it does not admit.
       ASSISTANT_ACCESS: "/ara/access.json"
+      # The workspace's buckets (start-services.sh writes it): a transcript export goes only to
+      # one the workspace controls.
+      ASSISTANT_WORKSPACE_DATA: "/ara/workspace-data.json"
     volumes:
       - ara-access:/ara:ro
     depends_on:

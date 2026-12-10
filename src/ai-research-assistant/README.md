@@ -141,6 +141,9 @@ assistant's UI ([`assistant-ui`](assistant-ui/README.md)), which reaches OpenCod
 sandbox through a port forward the broker keeps. Workbench's proxy does not stream server-sent
 events but does carry websockets, so the UI's server relays OpenCode's events over one.
 
+For support, **Export transcript** saves the open session to a bucket the workspace controls,
+never as a download ([assistant-ui, "Transcript export"](assistant-ui/README.md#transcript-export)).
+
 
 ## Limits
 
@@ -209,6 +212,7 @@ tail -f ~/vllm-server.log ~/.vertex-model/server.log /tmp/wb-mcp-server.log
 | The `wb` tools are missing in the sandbox | `agent-sandbox policy explain`; `tail /tmp/wb-mcp-server.log` |
 | Gemini is refused (`Vertex AI refused a test request` at start) | The VM's service account needs `roles/aiplatform.user` and the Vertex AI API; `tail ~/.vertex-model/server.log` |
 | vLLM exits during startup | `tail -n 100 ~/vllm-server.log`. CUDA errors mean the driver is older than 580; out of memory means lowering `VLLM_CONTEXT_LENGTH` or `VLLM_MAX_NUM_SEQS` |
+| Export transcript offers no bucket | `jq '.unavailable, .errors, [.resources[] \| select(.stewardship == "controlled" and .type == "storage") \| .bucket]' /config/.ara/workspace-data.json`. A bucket made after the start appears after an app restart |
 | Something legitimate is blocked | `agent-sandbox logs` shows the program and destination. A dataset or bucket must be in the workspace; a tool or a new destination needs a new image |
 
 Tests: `python3 -m unittest discover -s tests/<suite>` for each of `agent-sandbox`, `ai-policy`,

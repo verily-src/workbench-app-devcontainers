@@ -18,6 +18,7 @@
     <div class="topbar-right">
       <span class="pill" id="model-pill" title="The model answering" hidden>model</span>
       <span class="pill pill-status" id="conn-pill" hidden>connecting</span>
+      <button class="btn btn-light" id="export" type="button" hidden>Export transcript</button>
       <button class="btn btn-light" id="new-session" type="button" hidden>New session</button>
     </div>
   </header>
@@ -77,6 +78,21 @@
       <ul id="about" class="about-list"></ul>
     </aside>
   </div>
+
+  <!-- The transcript export (README.md): to a workspace bucket only, never a download. -->
+  <dialog class="dialog" id="export-dialog" aria-labelledby="export-title">
+    <h2 id="export-title">Export transcript for support</h2>
+    <p>The app saves this session's full transcript, with every tool call and result, to a bucket in
+      this workspace. The file may contain sensitive data. It stays in the bucket: the page offers no
+      download. Give its path to Workbench support.</p>
+    <label for="export-bucket">Bucket</label>
+    <select id="export-bucket"></select>
+    <p class="dialog-status" id="export-status" aria-live="polite"></p>
+    <div class="ask-actions">
+      <button class="btn btn-primary" id="export-save" type="button">Save to bucket</button>
+      <button class="btn btn-outline" id="export-close" type="button">Close</button>
+    </div>
+  </dialog>
 
   <script src="static/vendor/marked.min.js"></script>
   <script src="static/vendor/purify.min.js"></script>

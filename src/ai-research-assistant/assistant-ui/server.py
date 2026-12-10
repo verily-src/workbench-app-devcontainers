@@ -13,14 +13,20 @@ This process serves the page and stands between it and OpenCode:
 
 Configuration: OPENCODE_URL (the OpenCode server), ASSISTANT_CHIPS (the chips file),
 ASSISTANT_INPUT ("free", or "chips" to hide the text box), ASSISTANT_TITLE, ASSISTANT_ACCESS (the
-access state: /oc and /events answer only while it lets the person in; the word "open" turns the
-gate off, for local development), PORT.
+access state: /oc, /events and /api/transcript answer only while it lets the person in; the word
+"open" turns the gate off, for local development), ASSISTANT_WORKSPACE_DATA (the workspace's
+buckets, for the transcript export), PORT.
+
+- /api/transcript  the transcript export (README.md, "Transcript export"): GET lists the buckets a
+                   transcript may go to; POST writes one session's transcript to one of them.
 """
 import asyncio
 import http.cookiejar
+import json
 import logging
 import os
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 
 import httpx
 from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
@@ -28,9 +34,14 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 
+import transcript
 from settings import HERE, access_view, allowed, page_config, sse_events, body_refusal
 
 OPENCODE_URL = os.environ.get("OPENCODE_URL", "http://127.0.0.1:4096").rstrip("/")
+
+# The VM's service account, which Workbench gives the workspace's buckets; Cloud Storage's API.
+METADATA_TOKEN = "http://169.254.169.254/computeMetadata/v1/instance/service-accounts/default/token"
+STORAGE_UPLOAD = "https://storage.googleapis.com/upload/storage/v1/b/{bucket}/o"
 
 log = logging.getLogger("assistant-ui")
 LET_IN = ("ok", "open")
@@ -48,6 +59,21 @@ def cross_site(headers):
     which Caddy and Workbench's proxy may rewrite, so Origin cannot be compared with Host here.
     A client that sends no such header (curl, an older browser) is not refused."""
     return headers.get("sec-fetch-site", "").lower() == "cross-site"
+
+
+def refused(request):
+    """The answer to a request from another site or from a person the app does not let in; None
+    for the rest."""
+    if cross_site(request.headers):
+        return JSONResponse({"error": "Requests from another site are refused."}, status_code=403)
+    if not let_in():
+        return JSONResponse({"error": "The assistant is not available to you."}, status_code=403)
+    return None
+
+
+def not_json(request, body):
+    """Another site can send text/plain without a preflight; only the page sends JSON."""
+    return body and request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json"
 
 # Nothing the page shows may make the browser load from another origin, whatever the markdown
 # sanitizer lets through. The page has no inline script or style (styles are set through the
@@ -82,8 +108,10 @@ def new_client():
 async def lifespan(app):
     page_config()  # A bad chips file stops the start, not the first page load.
     app.state.client = new_client()
+    app.state.google = httpx.AsyncClient(timeout=60)
     yield
     await app.state.client.aclose()
+    await app.state.google.aclose()
 
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -109,15 +137,13 @@ async def config():
 
 @app.api_route("/oc/{path:path}", methods=["GET", "POST"])
 async def opencode(path: str, request: Request):
-    if cross_site(request.headers):
-        return JSONResponse({"error": "Requests from another site are refused."}, status_code=403)
-    if not let_in():
-        return JSONResponse({"error": "The assistant is not available to you."}, status_code=403)
+    answer = refused(request)
+    if answer:
+        return answer
     if not allowed(request.method, path):
         return JSONResponse({"error": f"{request.method} /{path} is not offered"}, status_code=404)
     body = await request.body()
-    if body and request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
-        # Another site can send text/plain without a preflight; only the page sends JSON.
+    if not_json(request, body):
         return JSONResponse({"error": "The body must be application/json."}, status_code=415)
     refusal = body_refusal(request.method, path, body)
     if refusal:
@@ -139,6 +165,80 @@ async def opencode(path: str, request: Request):
     return Response(upstream.content, status_code=upstream.status_code,
                     media_type=kind,
                     headers={"Cache-Control": "no-store"})
+
+
+def export_buckets():
+    return transcript.owned_buckets(os.environ.get("ASSISTANT_WORKSPACE_DATA", ""))
+
+
+@app.get("/api/transcript")
+async def transcript_buckets(request: Request):
+    return refused(request) or JSONResponse({"buckets": export_buckets()}, headers={"Cache-Control": "no-store"})
+
+
+class ExportFailed(Exception):
+    pass
+
+
+async def opencode_json(path):
+    try:
+        response = await app.state.client.get(path, timeout=60)
+        response.raise_for_status()
+        return response.json()
+    except (httpx.HTTPError, ValueError) as error:
+        raise ExportFailed(f"The assistant did not return the session ({type(error).__name__}).")
+
+
+async def upload(bucket, name, text):
+    """One new object: ifGenerationMatch=0 makes Cloud Storage refuse to replace an existing one."""
+    google = app.state.google
+    try:
+        token = (await google.get(METADATA_TOKEN, headers={"Metadata-Flavor": "Google"}, timeout=10)).json()["access_token"]
+    except (httpx.HTTPError, ValueError, KeyError) as error:
+        raise ExportFailed(f"The app has no Google credential to write the transcript ({type(error).__name__}).")
+    try:
+        response = await google.post(
+            STORAGE_UPLOAD.format(bucket=bucket),
+            params={"uploadType": "media", "name": name, "ifGenerationMatch": "0"},
+            content=text.encode("utf-8"),
+            headers={"Authorization": f"Bearer {token}", "Content-Type": "text/markdown; charset=utf-8"})
+    except httpx.HTTPError as error:
+        raise ExportFailed(f"Cloud Storage could not be reached ({type(error).__name__}).")
+    if response.status_code >= 300:
+        raise ExportFailed(f"Cloud Storage refused the transcript (HTTP {response.status_code}).")
+
+
+@app.post("/api/transcript")
+async def export_transcript(request: Request):
+    answer = refused(request)
+    if answer:
+        return answer
+    body = await request.body()
+    if not body or not_json(request, body):
+        return JSONResponse({"error": "The body must be application/json."}, status_code=415)
+    try:
+        wanted = json.loads(body)
+        session_id, bucket = str(wanted["session"]), str(wanted["bucket"])
+    except (ValueError, KeyError, TypeError):
+        return JSONResponse({"error": "Name the session and the bucket."}, status_code=400)
+    if not transcript.SESSION_ID.fullmatch(session_id):
+        return JSONResponse({"error": "That is not a session."}, status_code=400)
+    if bucket not in export_buckets():
+        return JSONResponse({"error": "A transcript can go only to a bucket this workspace controls."}, status_code=403)
+    try:
+        session = await opencode_json(f"/session/{session_id}")
+        messages = await opencode_json(f"/session/{session_id}/message")
+        try:
+            model = str((await opencode_json("/config")).get("model") or "")
+        except (ExportFailed, AttributeError):
+            model = ""
+        now = datetime.now(timezone.utc)
+        name = transcript.object_name(session_id, now)
+        await upload(bucket, name, transcript.render(session, messages, now, model))
+    except ExportFailed as error:
+        return JSONResponse({"error": str(error)}, status_code=502)
+    log.info("exported the transcript of %s to gs://%s/%s", session_id, bucket, name)
+    return JSONResponse({"uri": f"gs://{bucket}/{name}"}, headers={"Cache-Control": "no-store"})
 
 
 @app.websocket("/events")

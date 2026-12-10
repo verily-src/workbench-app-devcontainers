@@ -151,3 +151,13 @@ body.chips-only #input, body.chips-only #send { display: none; }
 .gate { max-width: 36rem; margin: 18vh auto 0; padding: 0 1.5rem; text-align: center; }
 .gate h1 { font-size: 1.5rem; margin-bottom: 0.75rem; }
 .gate p { line-height: 1.5; color: var(--text-muted); }
+
+.dialog { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1rem 1.25rem; max-width: 32rem;
+          box-shadow: var(--shadow-sm); color: var(--text); background: var(--surface); }
+.dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
+.dialog h2 { margin: 0 0 0.5rem; font-size: 1.05rem; color: var(--primary-dark); }
+.dialog p { font-size: 0.88rem; }
+.dialog label { display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.25rem; }
+.dialog select, .dialog textarea { width: 100%; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius);
+                                   font: inherit; }
+.dialog-status { color: var(--text-muted); overflow-wrap: anywhere; min-height: 1.2em; }

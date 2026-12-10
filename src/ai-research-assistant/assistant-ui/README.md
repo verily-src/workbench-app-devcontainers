@@ -13,7 +13,8 @@ browser ──▶ Caddy :8080 ──▶ assistant-ui :9002 (server.py)
                                ├─ /            the page (static/)
                                ├─ /api/config  the chips and settings (chips.yaml, environment)
                                ├─ /oc/<path>   OpenCode's API, only the calls the page makes
-                               └─ /events      OpenCode's event stream, over a websocket
+                               ├─ /events      OpenCode's event stream, over a websocket
+                               └─ /api/transcript  the transcript export, to a workspace bucket
                                                  │
                                                  ▼
                                     sandbox-broker:4096 ──▶ OpenCode in the sandbox
@@ -23,6 +24,7 @@ browser ──▶ Caddy :8080 ──▶ assistant-ui :9002 (server.py)
 |---|---|
 | `server.py` | The server: the page, the proxy to OpenCode, the event relay |
 | `settings.py` | The calls the page may make, the chips file's checks, the event framing. No web framework, so the tests import it |
+| `transcript.py` | The transcript export: the buckets it may write to, the object name, the file. No web framework |
 | `chips.yaml` | The chips |
 | `static/theme.css` | The brand: colours, fonts, radii. Nothing else |
 | `static/app.js`, `style.css`, `index.html` | The page. No build step |
@@ -46,6 +48,8 @@ browser ──▶ Caddy :8080 ──▶ assistant-ui :9002 (server.py)
 - **Side panel**: the MCP servers and their state, the tools used in this session, where the
   assistant runs.
 - **Sessions**: the left rail lists them; New session starts a clean one.
+- **Export transcript**: saves the open session's transcript to a workspace bucket for support
+  ("Transcript export").
 
 ## Who sees the page
 
@@ -78,7 +82,30 @@ The chips name no condition, gene, dataset or workflow, so they suit any workspa
 | `ASSISTANT_TITLE` | `Research Assistant` | The header and the tab |
 | `ASSISTANT_CHIPS` | `chips.yaml` beside the server | The chips file |
 | `ASSISTANT_ACCESS` | unset (gate shut) | The access state ("Who sees the page"): a file path, or `open` to turn the gate off. In the app, `/ara/access.json` |
+| `ASSISTANT_WORKSPACE_DATA` | unset (no bucket) | The workspace's buckets, for the transcript export. In the app, `/ara/workspace-data.json` |
 | `HOST`, `PORT` | `127.0.0.1`, `9002` | Where the server listens |
+
+## Transcript export
+
+For support: the person picks **Export transcript**, then a bucket, then **Save to bucket**. The
+server reads the session from OpenCode and writes one new Markdown file to
+`gs://<bucket>/research-assistant/transcripts/<time>-<session>.md`. The file holds every message,
+the model's thinking, and each tool call with what it sent and returned. Its header warns that it
+may contain sensitive data, including row-level *All of Us* data.
+
+- **The person starts it.** Nothing exports on its own.
+- **Only to a bucket the workspace controls.** `start-services.sh` writes the workspace's buckets
+  (the ai-policy feature's `workspace-data.py`) to `/ara/workspace-data.json` when the assistant
+  starts. The server accepts only a `controlled` bucket from that file. A referenced bucket, such as
+  a data collection's, is refused. A bucket made after the start appears after an app restart.
+- **No download.** The page never holds the file. A download could move row-level data off
+  the platform, which the Data User Code of Conduct forbids.
+- **Outside the sandbox.** This server writes the file with the VM's service account (the metadata
+  server). The agent in the sandbox has no part in it.
+- **Never overwrites.** The upload sets `ifGenerationMatch=0`.
+
+The same guards as `/oc` apply: the access gate, the cross-site check and a JSON body. A
+sub-session's (a sub-agent's) messages are not in the file.
 
 ## Branding
 

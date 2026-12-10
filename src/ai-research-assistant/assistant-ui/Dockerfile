@@ -5,7 +5,7 @@ FROM python:3.12-slim
 WORKDIR /opt/assistant-ui
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY server.py settings.py chips.yaml ./
+COPY server.py settings.py transcript.py chips.yaml ./
 COPY static ./static
 
 USER nobody

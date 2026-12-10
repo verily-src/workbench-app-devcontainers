@@ -211,7 +211,7 @@ class WiringTests(unittest.TestCase):
 
     def test_the_image_holds_every_file_the_server_reads(self):
         dockerfile = (UI / "Dockerfile").read_text()
-        for name in ("server.py", "settings.py", "chips.yaml", "static"):
+        for name in ("server.py", "settings.py", "transcript.py", "chips.yaml", "static"):
             self.assertIn(name, dockerfile)
 
     def test_the_page_uses_relative_paths_only(self):
@@ -449,3 +449,161 @@ class RequestGuardTests(unittest.TestCase):
         asyncio.run(run())
         self.assertEqual(len(calls), 2)
         self.assertNotIn("cookie", calls[1].headers)
+
+
+import transcript  # noqa: E402
+from datetime import datetime, timezone  # noqa: E402
+
+WORKSPACE_DATA = {
+    "workspace": "ws", "project": "p", "unavailable": False, "errors": [],
+    "resources": [
+        {"type": "storage", "bucket": "owned-bucket", "stewardship": "controlled", "name": "a"},
+        {"type": "storage", "bucket": "aou-collection", "stewardship": "referenced", "name": "b"},
+        {"type": "bigquery", "project": "p", "dataset": "d", "stewardship": "controlled", "name": "c"},
+    ],
+}
+
+SESSION = {"id": "ses_1aB", "title": "Count people", "time": {"created": 1765400000000}}
+MESSAGES = [
+    {"info": {"id": "msg_2", "role": "assistant", "time": {"created": 1765400002000}},
+     "parts": [{"id": "p1", "type": "reasoning", "text": "Plan the query"},
+               {"id": "p2", "type": "tool", "tool": "wb_bq_query",
+                "state": {"status": "completed", "input": {"sql": "SELECT 1"}, "output": "```rows```"}},
+               {"id": "p3", "type": "text", "text": "There are 42 people."}]},
+    {"info": {"id": "msg_1", "role": "user", "time": {"created": 1765400001000}},
+     "parts": [{"id": "p0", "type": "text", "text": "How many people?"},
+               {"id": "p9", "type": "text", "text": "hidden context", "synthetic": True}]},
+]
+
+
+def write_workspace_data(data):
+    path = Path(tempfile.mkdtemp()) / "workspace-data.json"
+    path.write_text(json.dumps(data))
+    return path
+
+
+class TranscriptTests(unittest.TestCase):
+    """The transcript file and where it may go (BENCH-11311)."""
+
+    def test_only_buckets_the_workspace_controls_are_offered(self):
+        self.assertEqual(transcript.owned_buckets(write_workspace_data(WORKSPACE_DATA)), ["owned-bucket"])
+
+    def test_an_unreadable_workspace_offers_no_bucket(self):
+        self.assertEqual(transcript.owned_buckets(write_workspace_data({**WORKSPACE_DATA, "unavailable": True})), [])
+        self.assertEqual(transcript.owned_buckets("/nonexistent/workspace-data.json"), [])
+        self.assertEqual(transcript.owned_buckets(""), [])
+
+    def test_the_file_starts_with_the_sensitive_data_warning(self):
+        text = transcript.render(SESSION, MESSAGES, datetime(2026, 12, 10, tzinfo=timezone.utc), "gemini")
+        lines = text.splitlines()
+        self.assertEqual(lines[0], "# Research Assistant transcript")
+        self.assertTrue(lines[2].startswith("> WARNING: this transcript may contain sensitive data"))
+        self.assertIn("row-level All of Us data", lines[2])
+        self.assertIn("- Model: gemini", text)
+
+    def test_the_file_holds_each_message_in_order_with_its_tool_calls(self):
+        text = transcript.render(SESSION, MESSAGES, datetime(2026, 12, 10, tzinfo=timezone.utc))
+        self.assertLess(text.index("How many people?"), text.index("There are 42 people."))
+        self.assertIn("`wb_bq_query` (completed)", text)
+        self.assertIn('"sql": "SELECT 1"', text)
+        self.assertIn("> Plan the query", text)
+        self.assertNotIn("hidden context", text)
+        # Backticks in a tool result do not end its fence early.
+        self.assertIn("````\n```rows```\n````", text)
+
+    def test_each_export_is_a_new_object_in_the_transcripts_folder(self):
+        name = transcript.object_name("ses_1aB", datetime(2026, 12, 10, 1, 2, 3, tzinfo=timezone.utc))
+        self.assertEqual(name, "research-assistant/transcripts/20261210T010203Z-ses_1aB.md")
+
+
+class TranscriptWiringTests(unittest.TestCase):
+    def test_the_app_writes_the_buckets_where_the_ui_reads_them(self):
+        compose = yaml.safe_load((APP / "docker-compose.yaml").read_text())
+        ui = compose["services"]["assistant-ui"]
+        self.assertEqual(ui["environment"]["ASSISTANT_WORKSPACE_DATA"], "/ara/workspace-data.json")
+        self.assertIn("ara-access:/ara:ro", ui["volumes"])
+        script = (APP / "start-services.sh").read_text()
+        self.assertIn('workspace-data.py \\\n    "$(dirname "${ACCESS_STATE}")/workspace-data.json"', script)
+
+    def test_the_page_offers_no_download(self):
+        script = (UI / "static" / "app.js").read_text()
+        page = (UI / "static" / "index.html").read_text()
+        for word in ("createObjectURL", "new Blob", ".download", "download="):
+            self.assertNotIn(word, script, word)
+            self.assertNotIn(word, page, word)
+
+
+@unittest.skipIf(TestClient is None, "needs fastapi and httpx")
+class TranscriptExportTests(unittest.TestCase):
+    """POST /api/transcript reads the session from OpenCode and writes one new object."""
+
+    def setUp(self):
+        import httpx
+        import server
+        self.server = server
+        self.enterContext(mock.patch.dict(os.environ, {
+            "ASSISTANT_ACCESS": "open", "ASSISTANT_WORKSPACE_DATA": str(write_workspace_data(WORKSPACE_DATA))}))
+        self.uploads = []
+
+        def opencode(request):
+            if request.url.path == "/session/ses_1aB":
+                return httpx.Response(200, json=SESSION)
+            if request.url.path == "/session/ses_1aB/message":
+                return httpx.Response(200, json=MESSAGES)
+            if request.url.path == "/config":
+                return httpx.Response(200, json={"model": "vllm/nemotron"})
+            return httpx.Response(404, json={})
+
+        def google(request):
+            if request.url.host == "169.254.169.254":
+                self.assertEqual(request.headers["metadata-flavor"], "Google")
+                return httpx.Response(200, json={"access_token": "tok"})
+            self.uploads.append(request)
+            return httpx.Response(200, json={"name": "x"})
+
+        self.client = self.enterContext(TestClient(server.app))
+        server.app.state.client = httpx.AsyncClient(transport=httpx.MockTransport(opencode), base_url="http://up")
+        server.app.state.google = httpx.AsyncClient(transport=httpx.MockTransport(google))
+
+    def export(self, body, **headers):
+        return self.client.post("/api/transcript", content=json.dumps(body),
+                                headers={"Content-Type": "application/json", **headers})
+
+    def test_the_page_lists_only_owned_buckets(self):
+        self.assertEqual(self.client.get("/api/transcript").json(), {"buckets": ["owned-bucket"]})
+
+    def test_an_export_writes_one_new_object_to_the_owned_bucket(self):
+        response = self.export({"session": "ses_1aB", "bucket": "owned-bucket"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertRegex(response.json()["uri"],
+                         r"^gs://owned-bucket/research-assistant/transcripts/\d{8}T\d{6}Z-ses_1aB\.md$")
+        (upload,) = self.uploads
+        self.assertEqual(upload.url.path, "/upload/storage/v1/b/owned-bucket/o")
+        self.assertEqual(upload.url.params["ifGenerationMatch"], "0")
+        self.assertEqual(upload.headers["authorization"], "Bearer tok")
+        self.assertTrue(upload.content.decode().startswith("# Research Assistant transcript"))
+        self.assertIn("- Model: vllm/nemotron", upload.content.decode())
+
+    def test_a_bucket_the_workspace_does_not_control_is_refused(self):
+        for bucket in ("aou-collection", "someone-elses-bucket"):
+            self.assertEqual(self.export({"session": "ses_1aB", "bucket": bucket}).status_code, 403, bucket)
+        self.assertEqual(self.uploads, [])
+
+    def test_a_bad_request_is_refused_before_anything_is_written(self):
+        self.assertEqual(self.export({"session": "../pty", "bucket": "owned-bucket"}).status_code, 400)
+        self.assertEqual(self.export({"bucket": "owned-bucket"}).status_code, 400)
+        self.assertEqual(self.client.post("/api/transcript", content="{}", headers={"Content-Type": "text/plain"}).status_code, 415)
+        self.assertEqual(self.export({"session": "ses_1aB", "bucket": "owned-bucket"},
+                                     **{"Sec-Fetch-Site": "cross-site"}).status_code, 403)
+        self.assertEqual(self.uploads, [])
+
+    def test_a_person_the_app_does_not_let_in_cannot_export(self):
+        denied = write_workspace_data({"status": "ok", "tier": None})
+        with mock.patch.dict(os.environ, {"ASSISTANT_ACCESS": str(denied)}):
+            self.assertEqual(self.client.get("/api/transcript").status_code, 403)
+            self.assertEqual(self.export({"session": "ses_1aB", "bucket": "owned-bucket"}).status_code, 403)
+        self.assertEqual(self.uploads, [])
+
+    def test_a_session_opencode_does_not_return_is_not_written(self):
+        self.assertEqual(self.export({"session": "ses_other", "bucket": "owned-bucket"}).status_code, 502)
+        self.assertEqual(self.uploads, [])

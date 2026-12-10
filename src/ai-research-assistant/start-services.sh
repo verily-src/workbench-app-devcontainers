@@ -45,6 +45,14 @@ check_access() {
   sudo -H -u "${USER_NAME}" python3 "${ACCESS}" resolve --config-dir /opt/agent-sandbox/config --state "${ACCESS_STATE}"
 }
 
+# The workspace's buckets, beside the access state, for the assistant UI's transcript export: it
+# saves only to a bucket the workspace controls, and has no wb or Workbench token of its own.
+# Best effort: an unreadable workspace leaves "unavailable", and the page offers no bucket.
+write_workspace_data() {
+  sudo -H -u "${USER_NAME}" python3 /opt/ai-policy/workspace-data.py \
+    "$(dirname "${ACCESS_STATE}")/workspace-data.json" || true
+}
+
 feature_on() {
   jq -e --arg f "$1" '.features[$f] == true' "${ACCESS_STATE}" > /dev/null 2>&1
 }
@@ -58,6 +66,7 @@ start_assistant() {
   # (VERTEX_ENDPOINT, the vertex-model feature), else Gemini on Vertex AI (VERTEX_MODEL). Otherwise
   # none, and the page says why.
   local gpus vllm_up=() backend endpoint="" endpoint_model=""
+  write_workspace_data
   gpus="$(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits 2> /dev/null || true)"
   if curl -fsS -m 5 "http://127.0.0.1:${VLLM_PORT:-8000}/v1/models" 2> /dev/null |
       jq -e --arg m "${VLLM_MODEL:-}" 'any(.data[]?; .id == $m and .owned_by != "vertex-ai")' > /dev/null 2>&1; then

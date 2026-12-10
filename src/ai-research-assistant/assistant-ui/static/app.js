@@ -32,12 +32,16 @@
   // ---- OpenCode ---------------------------------------------------------------------------
 
   function oc(path, body) {
+    return request("oc/" + path, body);
+  }
+
+  function request(url, body) {
     // no-store: a session read once while it was empty was otherwise shown empty again.
     var init = body === undefined ? { cache: "no-store" } : {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       cache: "no-store",
     };
-    return fetch("oc/" + path, init).then(function (response) {
+    return fetch(url, init).then(function (response) {
       return response.text().then(function (text) {
         var data = null;
         try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
@@ -165,6 +169,7 @@
 
   function resetSession(sid) {
     state.sid = sid; state.view = (state.view || 0) + 1;
+    $("export").hidden = !sid;
     state.messages.clear(); state.nodes.clear(); state.dirty.clear(); state.open.clear();
     state.permissions.clear(); state.questions.clear();
     $("messages").replaceChildren();
@@ -245,6 +250,32 @@
     ready.then(function (sid) {
       return oc("session/" + sid + "/prompt_async", { parts: [{ type: "text", text: text }] });
     }).catch(function (error) { setBusy(false); showError(error.message); });
+  }
+
+  // ---- Transcript export ------------------------------------------------------------------
+
+  // The server writes the file to a bucket the workspace controls; the page never holds it.
+  function openExport() {
+    if (!state.sid) return;
+    var select = $("export-bucket"), status = $("export-status"), save = $("export-save");
+    select.replaceChildren(); save.disabled = true; save.dataset.session = state.sid;
+    status.textContent = "Loading the workspace's buckets\u2026";
+    $("export-dialog").showModal();
+    request("api/transcript").then(function (data) {
+      var buckets = (data && data.buckets) || [];
+      buckets.forEach(function (name) { var option = el("option", null, name); option.value = name; select.append(option); });
+      status.textContent = buckets.length ? "" :
+        "This workspace has no bucket of its own. Create one in Workbench, then restart the app.";
+      save.disabled = !buckets.length;
+    }).catch(function (error) { status.textContent = error.message; });
+  }
+
+  function saveExport() {
+    var save = $("export-save"), status = $("export-status");
+    save.disabled = true; status.textContent = "Saving\u2026";
+    request("api/transcript", { session: save.dataset.session, bucket: $("export-bucket").value }).then(function (data) {
+      status.textContent = "Saved to " + data.uri + ". Give this path to Workbench support.";
+    }).catch(function (error) { status.textContent = error.message; save.disabled = false; });
   }
 
   // ---- Drawing ----------------------------------------------------------------------------
@@ -621,6 +652,9 @@
       if (state.sid) oc("session/" + state.sid + "/abort", {}).catch(function (error) { showError(error.message); });
     });
     $("new-session").addEventListener("click", function () { resetSession(null); input.focus(); });
+    $("export").addEventListener("click", openExport);
+    $("export-save").addEventListener("click", saveExport);
+    $("export-close").addEventListener("click", function () { $("export-dialog").close(); });
 
     drawChips(); drawServers(); drawSessions();
     connect();

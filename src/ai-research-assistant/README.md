@@ -212,6 +212,9 @@ tail -f ~/vllm-server.log ~/.vertex-model/server.log /tmp/wb-mcp-server.log ~/.c
 | vLLM exits during startup | `tail -n 100 ~/vllm-server.log`. CUDA errors mean the driver is older than 580; out of memory means lowering `VLLM_CONTEXT_LENGTH` or `VLLM_MAX_NUM_SEQS` |
 | Something legitimate is blocked | `agent-sandbox logs` shows the program and destination. A dataset or bucket must be in the workspace; a tool or a new destination needs a new image |
 
+Benchmarks of the agent's general behavior, to run on each model at each release:
+[benchmarks](benchmarks/README.md).
+
 Tests: `python3 -m unittest discover -s tests/<suite>` for each of `agent-sandbox`, `ai-policy`,
 `ai-research-assistant`, `cohort-designer`, `kumo-forecast`, `opencode-harness`, `vertex-model`
 and `vllm-model`, as the CI workflow (`.github/workflows/test-ai-research-assistant.yaml`) runs

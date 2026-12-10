@@ -50,6 +50,7 @@ browser ──▶ Caddy :8080 ──▶ assistant-ui :9002 (server.py)
 - **Sessions**: the left rail lists them; New session starts a clean one.
 - **Export transcript**: saves the open session's transcript to a workspace bucket for support
   ("Transcript export").
+- **Thumbs up and down** under each finished answer ("Feedback").
 
 ## Who sees the page
 
@@ -106,6 +107,21 @@ may contain sensitive data, including row-level *All of Us* data.
 
 The same guards as `/oc` apply: the access gate, the cross-site check and a JSON body. A
 sub-session's (a sub-agent's) messages are not in the file.
+
+## Feedback
+
+Each finished answer has a thumbs up and a thumbs down. Picking the same one again takes it back.
+
+- **The ratings stay in this browser** (`localStorage`, per session). Nothing is sent when the
+  person rates an answer.
+- **A thumbs down flags the answer for support.** It opens the export dialog as "Flag this answer
+  for support", with an optional comment. The person still picks the bucket and saves.
+- **An exported transcript holds the ratings.** Its header counts them and holds the comment.
+  Each rated answer is marked, and the flagged one says `FLAGGED by the user`. A flagged file's
+  name ends in `-flagged.md`, so support can find it in a listing.
+
+The server accepts only `up` or `down` per answer id, one flagged answer id, and a comment of at
+most 4000 characters (`transcript.py`).
 
 ## Branding
 

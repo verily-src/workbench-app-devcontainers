@@ -85,6 +85,10 @@
     <p>The app saves this session's full transcript, with every tool call and result, to a bucket in
       this workspace. The file may contain sensitive data. It stays in the bucket: the page offers no
       download. Give its path to Workbench support.</p>
+    <div id="export-flag" hidden>
+      <label for="export-comment">What went wrong? (optional)</label>
+      <textarea id="export-comment" rows="3" maxlength="4000"></textarea>
+    </div>
     <label for="export-bucket">Bucket</label>
     <select id="export-bucket"></select>
     <p class="dialog-status" id="export-status" aria-live="polite"></p>

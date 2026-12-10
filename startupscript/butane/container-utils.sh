@@ -22,6 +22,41 @@ find_proxy_container() {
     printf '%s\n' "${id:-${app}}"
 }
 
+# Private apps retain their published host port. Shared apps route directly to
+# app-network so the agent can select an unpublished port in the same container.
+proxy_target_address() {
+    local container scope="${2:-}" host="${3:-localhost}"
+    container=$(docker inspect "$1") || return
+    case "${scope}" in
+        "")
+            local port
+            port=$(jq -er '[.[0].NetworkSettings.Ports | to_entries[]? |
+                .value[]? | select(.HostIp == "0.0.0.0" or .HostIp == "::") |
+                .HostPort][0] // error("Proxy target port is empty")' <<< "${container}") || return
+            printf '%s:%s\n' "${host}" "${port}"
+            return
+            ;;
+        READER|WRITER) ;;
+        *) echo "Error: invalid shared-app access scope: ${scope}" >&2; return 1 ;;
+    esac
+    jq -er '
+        .[0].NetworkSettings as $settings |
+        ([$settings.Ports | to_entries[]? |
+            select(.key | endswith("/tcp")) | . as $port |
+            .value[]? | select(.HostIp == "0.0.0.0" or .HostIp == "::") |
+            ($port.key | split("/")[0])] | unique) as $ports |
+        (if ($ports | length) != 1 then
+            error("Shared-app proxy target requires exactly one published TCP main port")
+        else $ports[0] end) as $port |
+        $settings.Networks["app-network"] as $network |
+        [$network.IPAddress, $network.GlobalIPv6Address |
+            select(. != null and . != "")][0] as $address |
+        if $address == null then
+            error("Shared-app proxy target requires an app-network address")
+        elif ($address | contains(":")) then "[\($address)]:\($port)"
+        else "\($address):\($port)" end' <<< "${container}"
+}
+
 validate_airlock_snapshot() {
     local app="${1:-application-server}" container airlock_enabled
     local state_dir="${CONTAINER_STATE_FILE:-/home/core/container-state}.d"

@@ -26,26 +26,27 @@ PROXY_CONTAINER=$(find_proxy_container)
 if [[ "${PROXY_CONTAINER}" != application-server ]]; then
     docker start "${PROXY_CONTAINER}"
 fi
-PORT="$(docker inspect "${PROXY_CONTAINER}" \
-  | jq -r '.[].NetworkSettings.Ports | to_entries[]? | .value[]? | select(.HostIp == "0.0.0.0" or .HostIp == "::") | .HostPort' \
-  | head -n 1)"
-readonly PORT
-if [[ -z "${PORT}" ]]; then
-    echo "Error: Proxy target port is empty."
-    exit 1
-fi
-
-echo "Proxy agent port should listen at port ${PORT}"
-
+# Missing sharing scope preserves private-app routing. Metadata failures must not
+# silently switch a share-enabled VM back to a host address.
+# shellcheck source=/dev/null
+source /home/core/metadata-utils.sh
 # shellcheck source=/dev/null
 source /home/core/agent.env
+SHARED_APP_ACCESS_SCOPE=""
+if [[ "${COMPUTE_PLATFORM^^}" == "GCP" ]]; then
+    SHARED_APP_ACCESS_SCOPE="$(get_metadata_value_checked "wb-shared-app-access-scope" "")"
+fi
+readonly SHARED_APP_ACCESS_SCOPE
+TARGET="$(proxy_target_address "${PROXY_CONTAINER}" "${SHARED_APP_ACCESS_SCOPE}" "${HOSTNAME}")"
+readonly TARGET
+
+echo "Proxy agent target is ${TARGET}"
+
 OPTIONS=()
 if [[ "${COMPUTE_PLATFORM^^}" == "GCP" ]]; then
     OPTIONS+=("--backend=${BACKEND}")
 fi
 
-#shellcheck source=/dev/null
-source /home/core/metadata-utils.sh
 TERRA_SERVER="$(get_metadata_value "terra-cli-server" "")"
 readonly TERRA_SERVER
 if [[ "${TERRA_SERVER}" == "dev-stable" ]]; then
@@ -83,7 +84,7 @@ docker run \
   --restart=unless-stopped \
   --net=host "${PROXY_IMAGE}" \
   --proxy="${PROXY}" \
-  --host="${HOSTNAME}":"${PORT}" \
+  --host="${TARGET}" \
   --compute-platform="${COMPUTE_PLATFORM^^}" \
   --shim-path="${SHIM_PATH}" \
   --rewrite-websocket-host="${REWRITE_WEBSOCKET_HOST}" \

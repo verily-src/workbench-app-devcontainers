@@ -85,3 +85,31 @@ normal CLI behavior.
 
 The existing Dev Container CLI and JSON-comment parser require Node.
 Snapshot orchestration uses Bash, Docker and jq.
+
+## Shared-app proxy routing
+
+GCP startup reads the `wb-shared-app-access-scope` instance metadata attribute:
+
+- Missing attribute (HTTP 404): preserve the configured host and Docker-published
+  main port for existing private apps.
+- `READER` or `WRITER`: route to the selected container's `app-network` address
+  and its internal main port. This requires exactly one distinct TCP port with
+  an all-interface Docker publication. Dashboard ports may listen internally
+  without being published on the VM.
+- Other values or metadata read failures: stop startup before replacing the agent.
+
+AWS retains its existing published-host routing. The scope is a routing setting;
+app-proxy and WSM still enforce authorization.
+
+**Rollout prerequisite:** WSM must publish `wb-shared-app-access-scope` from the
+host VM resource's `sharedAppAccessScope`, including when sharing is enabled on an
+existing VM. This repository adds the consumer; it does not create that metadata.
+Until the producer is deployed, the absent attribute selects private-app routing.
+Publish the attribute before proxy startup on a sharing-enabled VM. Deploy
+app-proxy header stripping and a port-routing-capable agent before enabling shared
+requests. A share-enabled app must listen on its container interface (for example,
+`0.0.0.0`) and may not silently fall back to a VM-host address if its target cannot
+be resolved.
+
+For local target/reachability checks, see `scripts/test/README.md` and run
+`./scripts/test/manual-proxy-routing.sh` on a Linux Docker host.

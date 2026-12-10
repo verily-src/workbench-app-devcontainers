@@ -252,13 +252,69 @@
     }).catch(function (error) { setBusy(false); showError(error.message); });
   }
 
+  // ---- Feedback ---------------------------------------------------------------------------
+
+  // Thumbs up and down stay in this browser, per session. They leave it only in a transcript the
+  // person exports; a thumbs down opens the export to flag the answer for support.
+  var FEEDBACK_KEY = "ara-feedback";
+
+  function allFeedback() {
+    try { return JSON.parse(localStorage.getItem(FEEDBACK_KEY) || "{}") || {}; } catch (e) { return {}; }
+  }
+
+  function ratings(sid) {
+    var mine = allFeedback()[sid];
+    return mine && typeof mine === "object" ? mine : {};
+  }
+
+  // Picking the rating an answer already has takes it back.
+  function rate(id, rating) {
+    var all = allFeedback(), mine = ratings(state.sid);
+    if (mine[id] === rating) delete mine[id]; else mine[id] = rating;
+    all[state.sid] = mine;
+    try { localStorage.setItem(FEEDBACK_KEY, JSON.stringify(all)); } catch (e) { /* private mode: kept until reload */ }
+    touch(id);
+    return mine[id];
+  }
+
+  // Thumb icon path from Material Icons (Apache 2.0); thumbs down is the same, turned in CSS.
+  var THUMB = "M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 " +
+    "7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z";
+
+  function thumb() {
+    var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), path = document.createElementNS(ns, "path");
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true");
+    path.setAttribute("d", THUMB); svg.append(path);
+    return svg;
+  }
+
+  function feedbackRow(id) {
+    var row = el("div", "feedback"), current = ratings(state.sid)[id];
+    [["up", "Good answer"], ["down", "Bad answer: flag it for support"]].forEach(function (pair) {
+      var button = el("button", pair[0]);
+      button.type = "button"; button.title = pair[1];
+      button.setAttribute("aria-label", pair[1]);
+      button.setAttribute("aria-pressed", current === pair[0] ? "true" : "false");
+      button.append(thumb());
+      button.addEventListener("click", function () {
+        if (rate(id, pair[0]) === "down") openExport(id);
+      });
+      row.append(button);
+    });
+    return row;
+  }
+
   // ---- Transcript export ------------------------------------------------------------------
 
   // The server writes the file to a bucket the workspace controls; the page never holds it.
-  function openExport() {
+  // flagged: the answer a thumbs down flags, or nothing for a plain export.
+  function openExport(flagged) {
     if (!state.sid) return;
+    flagged = typeof flagged === "string" ? flagged : "";
     var select = $("export-bucket"), status = $("export-status"), save = $("export-save");
-    select.replaceChildren(); save.disabled = true; save.dataset.session = state.sid;
+    select.replaceChildren(); save.disabled = true; save.dataset.session = state.sid; save.dataset.flagged = flagged;
+    $("export-title").textContent = flagged ? "Flag this answer for support" : "Export transcript for support";
+    $("export-flag").hidden = !flagged; $("export-comment").value = "";
     status.textContent = "Loading the workspace's buckets\u2026";
     $("export-dialog").showModal();
     request("api/transcript").then(function (data) {
@@ -273,7 +329,9 @@
   function saveExport() {
     var save = $("export-save"), status = $("export-status");
     save.disabled = true; status.textContent = "Saving\u2026";
-    request("api/transcript", { session: save.dataset.session, bucket: $("export-bucket").value }).then(function (data) {
+    var sid = save.dataset.session, flagged = save.dataset.flagged || null;
+    var feedback = { ratings: ratings(sid), flagged: flagged, comment: flagged ? $("export-comment").value : "" };
+    request("api/transcript", { session: sid, bucket: $("export-bucket").value, feedback: feedback }).then(function (data) {
       status.textContent = "Saved to " + data.uri + ". Give this path to Workbench support.";
     }).catch(function (error) { status.textContent = error.message; save.disabled = false; });
   }
@@ -389,6 +447,8 @@
       }
     });
     if (entry.info.error) node.append(el("div", "error", errorText(entry.info.error)));
+    var answered = parts.some(function (p) { return p.type === "text" && (p.text || "").trim(); });
+    if (answered && entry.info.time && entry.info.time.completed) node.append(feedbackRow(entry.info.id));
     return node.childNodes.length ? node : null;
   }
 
@@ -652,7 +712,7 @@
       if (state.sid) oc("session/" + state.sid + "/abort", {}).catch(function (error) { showError(error.message); });
     });
     $("new-session").addEventListener("click", function () { resetSession(null); input.focus(); });
-    $("export").addEventListener("click", openExport);
+    $("export").addEventListener("click", function () { openExport(); });
     $("export-save").addEventListener("click", saveExport);
     $("export-close").addEventListener("click", function () { $("export-dialog").close(); });
 

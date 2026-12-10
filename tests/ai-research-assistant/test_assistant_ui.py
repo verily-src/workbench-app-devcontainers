@@ -607,3 +607,52 @@ class TranscriptExportTests(unittest.TestCase):
     def test_a_session_opencode_does_not_return_is_not_written(self):
         self.assertEqual(self.export({"session": "ses_other", "bucket": "owned-bucket"}).status_code, 502)
         self.assertEqual(self.uploads, [])
+
+
+class FeedbackTests(unittest.TestCase):
+    """Thumbs up and down, and the thumbs down that flags a transcript (BENCH-11312)."""
+
+    FEEDBACK = {"ratings": {"msg_2": "down"}, "flagged": "msg_2", "comment": "The count is wrong"}
+
+    def test_a_flagged_transcript_marks_the_answer_and_holds_the_comment(self):
+        text = transcript.render(SESSION, MESSAGES, datetime(2026, 12, 10, tzinfo=timezone.utc), "", self.FEEDBACK)
+        self.assertIn("- Flagged by the user: yes", text)
+        self.assertIn("- Ratings: 0 thumbs up, 1 thumbs down", text)
+        self.assertIn("The count is wrong", text)
+        self.assertRegex(text, r"## Assistant \([^)]*\) \[rated thumbs down, FLAGGED by the user\]")
+        self.assertLess(text.index("WARNING"), text.index("The count is wrong"))
+
+    def test_a_flagged_transcript_says_so_in_its_name(self):
+        when = datetime(2026, 12, 10, tzinfo=timezone.utc)
+        self.assertTrue(transcript.object_name("ses_1aB", when, flagged=True).endswith("-ses_1aB-flagged.md"))
+        self.assertTrue(transcript.object_name("ses_1aB", when).endswith("-ses_1aB.md"))
+
+    def test_bad_feedback_is_refused(self):
+        self.assertIsNone(transcript.feedback_refusal(None))
+        self.assertIsNone(transcript.feedback_refusal(self.FEEDBACK))
+        for bad in ("down", {"ratings": {"msg_2": "meh"}}, {"ratings": {"../x": "up"}}, {"ratings": []},
+                    {"flagged": "../x"}, {"flagged": 3}, {"comment": "x" * 5000}, {"comment": ["x"]}):
+            self.assertIsNotNone(transcript.feedback_refusal(bad), bad)
+
+    def test_the_page_draws_thumbs_and_a_thumbs_down_opens_the_flag(self):
+        script = (UI / "static" / "app.js").read_text()
+        page = (UI / "static" / "index.html").read_text()
+        self.assertIn('if (rate(id, pair[0]) === "down") openExport(id);', script)
+        self.assertIn("localStorage", script)
+        self.assertIn('id="export-comment"', page)
+        self.assertIn("feedback: feedback", script)
+
+
+@unittest.skipIf(TestClient is None, "needs fastapi and httpx")
+class FeedbackExportTests(TranscriptExportTests):
+    def test_a_flagged_export_writes_a_flagged_object(self):
+        response = self.export({"session": "ses_1aB", "bucket": "owned-bucket", "feedback": FeedbackTests.FEEDBACK})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertTrue(response.json()["uri"].endswith("-ses_1aB-flagged.md"))
+        (upload,) = self.uploads
+        self.assertIn("FLAGGED by the user", upload.content.decode())
+
+    def test_bad_feedback_writes_nothing(self):
+        response = self.export({"session": "ses_1aB", "bucket": "owned-bucket", "feedback": {"ratings": {"msg_2": "meh"}}})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.uploads, [])

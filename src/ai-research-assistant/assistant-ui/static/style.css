@@ -161,3 +161,13 @@ body.chips-only #input, body.chips-only #send { display: none; }
 .dialog select, .dialog textarea { width: 100%; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius);
                                    font: inherit; }
 .dialog-status { color: var(--text-muted); overflow-wrap: anywhere; min-height: 1.2em; }
+
+.feedback { display: flex; gap: 0.25rem; margin-top: 0.3rem; }
+.feedback button { background: none; border: 1px solid transparent; border-radius: var(--radius); padding: 0.15rem 0.3rem;
+                   color: var(--text-muted); cursor: pointer; line-height: 0; }
+.feedback button:hover { border-color: var(--border); color: var(--primary-dark); }
+.feedback button[aria-pressed="true"] { color: var(--primary); border-color: var(--primary); background: var(--primary-tint); }
+.feedback button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.feedback svg { width: 1rem; height: 1rem; fill: currentColor; }
+.feedback .down svg { transform: rotate(180deg); }
+#export-flag { margin-bottom: 0.6rem; }

@@ -219,10 +219,14 @@ async def export_transcript(request: Request):
     try:
         wanted = json.loads(body)
         session_id, bucket = str(wanted["session"]), str(wanted["bucket"])
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, AttributeError):
         return JSONResponse({"error": "Name the session and the bucket."}, status_code=400)
     if not transcript.SESSION_ID.fullmatch(session_id):
         return JSONResponse({"error": "That is not a session."}, status_code=400)
+    feedback = wanted.get("feedback")
+    refusal = transcript.feedback_refusal(feedback)
+    if refusal:
+        return JSONResponse({"error": refusal}, status_code=400)
     if bucket not in export_buckets():
         return JSONResponse({"error": "A transcript can go only to a bucket this workspace controls."}, status_code=403)
     try:
@@ -233,8 +237,8 @@ async def export_transcript(request: Request):
         except (ExportFailed, AttributeError):
             model = ""
         now = datetime.now(timezone.utc)
-        name = transcript.object_name(session_id, now)
-        await upload(bucket, name, transcript.render(session, messages, now, model))
+        name = transcript.object_name(session_id, now, flagged=bool((feedback or {}).get("flagged")))
+        await upload(bucket, name, transcript.render(session, messages, now, model, feedback))
     except ExportFailed as error:
         return JSONResponse({"error": str(error)}, status_code=502)
     log.info("exported the transcript of %s to gs://%s/%s", session_id, bucket, name)

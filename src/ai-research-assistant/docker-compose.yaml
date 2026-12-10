@@ -14,6 +14,8 @@ services:
       - ./startupscript:/workspace/startupscript:ro
       - ./sudo-passwordless.sh:/workspace/sudo-passwordless.sh:ro
       - ./start-services.sh:/workspace/start-services.sh:ro
+      # The benchmarks (benchmarks/README.md), run by hand from a terminal. Read-only, as above.
+      - ./benchmarks:/workspace/benchmarks:ro
       - work:/config:cached
       # The access state (start-services.sh writes it; the broker and the assistant UI read it).
       - ara-access:/config/.ara

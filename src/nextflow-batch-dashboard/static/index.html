@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AWS Batch Workflows - Beta</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Roboto+Mono:wght@400&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <h1>AWS Batch Workflows - Beta</h1>
-    <span id="ctx" class="muted"></span>
-  </header>
+  <div class="page-title">
+    <h1 class="display5">AWS Batch Workflows - Beta</h1>
+    <span id="ctx" class="body2 muted"></span>
+  </div>
   <div id="banner" class="banner" hidden></div>
-  <nav class="tabs">
-    <button class="tab active" data-tab="setup">Setup</button>
-    <button class="tab" data-tab="status">Job status</button>
+  <nav class="tabstrip" role="tablist">
+    <button class="tab active" role="tab" data-tab="setup">Setup</button>
+    <button class="tab" role="tab" data-tab="status">Job status</button>
   </nav>
-  <main id="main"></main>
+  <main id="main" class="page-content"></main>
   <div id="overlay" class="overlay" hidden></div>
   <script src="app.js"></script>
 </body>

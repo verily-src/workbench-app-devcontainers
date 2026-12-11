@@ -201,3 +201,41 @@ def test_api_smoke(fake_batch, monkeypatch):
     assert client.post("/api/workflows", json={"displayName": "bad"}).status_code == 400
     assert client.delete(f"/api/workflows/{wf_id}").json() == {"deregistered": 1}
     assert client.get(f"/api/workflows/{wf_id}").status_code == 404
+
+
+def test_ecm_base_derived_from_current_server(monkeypatch):
+    wbcli._CACHE.clear()
+    monkeypatch.delenv("NFDASH_ECM_URL", raising=False)
+    outputs = {
+        ("status", "--format=json"): json.dumps({"server": "dev-stable", "user": {}}),
+        ("server", "list", "--format=json"): json.dumps([
+            {"name": "prod", "samUri": "https://workbench.verily.com/api/sam"},
+            {"name": "dev-stable", "samUri": "https://workbench-dev.verily.com/api/sam"}]),
+    }
+    monkeypatch.setattr(wbcli, "run", lambda args, timeout=60: outputs[tuple(args)])
+    assert wbcli.ecm_base() == "https://workbench-dev.verily.com/api/ecm"
+
+
+def test_github_auth_reports_expired_link_instead_of_crashing(monkeypatch):
+    wbcli._CACHE.clear()
+    monkeypatch.delenv("NFDASH_GITHUB_TOKEN", raising=False)
+    monkeypatch.setenv("NFDASH_ECM_URL", "https://ecm.example/api/ecm")
+    monkeypatch.setattr(wbcli, "access_token", lambda: "t")
+
+    class Resp:
+        def __init__(self, code, body):
+            self.status_code, self._body, self.text = code, body, json.dumps(body)
+
+        def json(self):
+            return self._body
+
+    monkeypatch.setattr(wbcli.httpx, "get", lambda *a, **k: Resp(403, {"message": "linked account has expired"}))
+    assert wbcli.github_auth() == (None, "linked account has expired")
+    monkeypatch.setattr(wbcli.httpx, "get", lambda *a, **k: Resp(200, {"accessToken": "gho_x"}))
+    assert wbcli.github_auth() == ("gho_x", None)
+
+    def boom(*a, **k):
+        raise wbcli.httpx.ConnectError("no route")
+    monkeypatch.setattr(wbcli.httpx, "get", boom)
+    token, reason = wbcli.github_auth()
+    assert token is None and "credentials service" in reason

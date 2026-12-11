@@ -72,15 +72,17 @@ def git_repo(url: str):
         parsed = sources.parse_repo_url(url)
     except ValueError as exc:
         raise HTTPException(400, str(exc))
-    token = wbcli.github_token()
+    token, link_reason = wbcli.github_auth()
     gh = sources.GitHub(token)
     try:
         info = gh.repo(parsed["owner"], parsed["repo"])
     except LookupError as exc:
-        raise HTTPException(404, str(exc))
+        hint = f" {link_reason}" if link_reason else ""
+        raise HTTPException(404, f"{exc}{hint}")
     return {
         **parsed,
         "linked": bool(token),
+        "linkMessage": link_reason,
         "defaultBranch": info["default_branch"],
         "branches": gh.refs(parsed["owner"], parsed["repo"], "heads"),
         "tags": gh.refs(parsed["owner"], parsed["repo"], "tags"),

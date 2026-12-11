@@ -104,36 +104,55 @@ def access_token() -> str:
 
 
 def ecm_base() -> str:
+    """ECM base URL for the current Workbench server.
+
+    `wb server status` only reports health ("OKAY"), and `wb server list` has no ECM field, so
+    derive it from the current server's SAM URI: <host>/api/sam -> <host>/api/ecm.
+    """
     if os.environ.get("NFDASH_ECM_URL"):
         return os.environ["NFDASH_ECM_URL"].rstrip("/")
 
     def load():
-        status = json.loads(run(["server", "status", "--format=json"]))
-        url = status.get("externalCredsUri") or status.get("ecmUri")
-        if not url:
-            raise WbError("Could not determine the ECM URL; set NFDASH_ECM_URL.")
-        return url.rstrip("/")
+        current = json.loads(run(["status", "--format=json"])).get("server")
+        name = current.get("name") if isinstance(current, dict) else current
+        servers = json.loads(run(["server", "list", "--format=json"]))
+        server = next((s for s in servers if s.get("name") == name), None)
+        sam = (server or {}).get("samUri", "")
+        if not sam.endswith("/api/sam"):
+            raise WbError(f"Could not determine the ECM URL for server {name!r}; set NFDASH_ECM_URL.")
+        return sam[: -len("/api/sam")] + "/api/ecm"
 
     return _cached("ecm", 3600, load)
 
 
-def github_token() -> Optional[str]:
-    """The user's linked GitHub OAuth token from ECM, same source as the Workflows page.
+def github_auth() -> tuple[Optional[str], Optional[str]]:
+    """(token, reason): the user's linked GitHub OAuth token from ECM, same source as the Workflows page.
 
-    Returns None when the account is not linked (ECM 403/404).
+    When no usable token is available, token is None and reason says why, so public repositories
+    can still be used.
     """
     if os.environ.get("NFDASH_GITHUB_TOKEN"):
-        return os.environ["NFDASH_GITHUB_TOKEN"]
-    url = f"{ecm_base()}/api/oauth/v1/github/access-token"
-    resp = httpx.get(url, headers={"Authorization": f"Bearer {access_token()}"}, timeout=20)
+        return os.environ["NFDASH_GITHUB_TOKEN"], None
+    try:
+        url = f"{ecm_base()}/api/oauth/v1/github/access-token"
+        resp = httpx.get(url, headers={"Authorization": f"Bearer {access_token()}"}, timeout=20)
+    except (WbError, httpx.HTTPError) as exc:
+        return None, f"Could not reach the Workbench credentials service: {exc}"
     if resp.status_code in (403, 404):
-        return None
-    resp.raise_for_status()
-    body = resp.text.strip()
+        try:
+            detail = resp.json().get("message") or ""
+        except ValueError:
+            detail = ""
+        return None, detail or "Your GitHub account is not linked in Workbench."
+    if resp.status_code >= 400:
+        return None, f"Workbench credentials service returned HTTP {resp.status_code}."
     try:
         parsed = resp.json()
-        if isinstance(parsed, dict):
-            return parsed.get("accessToken") or parsed.get("token")
-        return str(parsed)
+        token = (parsed.get("accessToken") or parsed.get("token")) if isinstance(parsed, dict) else str(parsed)
     except ValueError:
-        return body.strip('"')
+        token = resp.text.strip().strip('"')
+    return (token or None), (None if token else "The credentials service returned no token.")
+
+
+def github_token() -> Optional[str]:
+    return github_auth()[0]

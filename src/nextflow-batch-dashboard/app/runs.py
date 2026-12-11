@@ -9,6 +9,7 @@ import io
 import json
 import os
 import shlex
+import shutil
 import signal
 import subprocess
 import time
@@ -17,7 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-from . import awsutil, config, registry, sources, wbcli
+from . import awsutil, config, jobdefs, registry, sources, wbcli
 
 TRACE_FIELDS = (
     "task_id,hash,native_id,process,tag,name,status,exit,submit,duration,realtime,"
@@ -257,12 +258,28 @@ def start_run(
         pf = sources.download_object(params_resource_id, params_path, run_dir / "params" / Path(params_path).name)
         params_file = str(pf)
 
-    (run_dir / "run.config").write_text(
-        build_config(
-            region=region, queue=queue, task_role=info["taskRoleArn"],
-            workspace_uuid=ws["uuid"], run_id=run_id, profile=output_resource_id,
-        )
+    run_config = build_config(
+        region=region, queue=queue, task_role=info["taskRoleArn"],
+        workspace_uuid=ws["uuid"], run_id=run_id, profile=output_resource_id,
     )
+    # Nextflow cannot register job definitions here (the policy needs the WorkspaceId tag), so make
+    # sure tagged definitions exist for every container this run uses -- including ones that differ
+    # from those found when the workflow was added (other profile/params) -- and point Nextflow at them.
+    known = set(workflow.get("containers") or [])
+    containers, registered_now, discovery_error = [], [], None
+    try:
+        prepared = jobdefs.prepare(
+            src, run_dir / "inspect", region=region, profile=profile, params_file=params_file
+        )
+        containers, registered_now = prepared["images"], prepared["registered"]
+        run_config += prepared["overrides"]
+    except Exception as exc:
+        discovery_error = str(exc)
+        with open(run_dir / "launcher.log", "a") as log:
+            log.write(f"[nfdash] container job-definition setup failed: {exc}\n")
+    finally:
+        shutil.rmtree(run_dir / "inspect", ignore_errors=True)
+    (run_dir / "run.config").write_text(run_config)
     record = {
         "id": run_id,
         "name": name or f"{workflow['displayName']}_job_{now_iso()}",
@@ -277,6 +294,10 @@ def start_run(
         "workDir": work_dir,
         "nextflowProfile": profile,
         "paramsFile": f"{params_resource_id}:{params_path}" if params_file else None,
+        "containers": containers,
+        "containersNotSeenAtAdd": sorted(set(containers) - known),
+        "containersRegisteredAtRun": registered_now,
+        "containerSetupError": discovery_error,
     }
     _write_record(run_dir, record)
 

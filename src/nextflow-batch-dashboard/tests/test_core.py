@@ -239,3 +239,28 @@ def test_github_auth_reports_expired_link_instead_of_crashing(monkeypatch):
     monkeypatch.setattr(wbcli.httpx, "get", boom)
     token, reason = wbcli.github_auth()
     assert token is None and "credentials service" in reason
+
+
+def test_jobdefs_names_and_overrides():
+    from app import jobdefs
+
+    assert jobdefs.def_name("quay.io/nextflow/bash") == "vwbnf-quay-io-nextflow-bash"
+    long = "registry.example.com/" + "a" * 150
+    name = jobdefs.def_name(long)
+    assert len(name) <= 128 and name.startswith("vwbnf-")
+
+    procs = jobdefs.parse_inspect('{"processes":[{"name":"A","container":"ubuntu:22.04"},{"name":"B","container":null}]}')
+    assert procs == [{"name": "A", "image": "ubuntu:22.04"}]
+    flat = (
+        "process.container = 'quay.io/nextflow/bash'\n"
+        "process.'withName:FOO'.container = 'biocontainers/foo:1'\n"
+        "process.cpus = 2\n"
+        "process.'withName:BAR'.container = 'job-definition://already'\n"
+    )
+    cfg = jobdefs.parse_config_flat(flat)
+    assert [c["key"] for c in cfg] == ["process.container", "process.'withName:FOO'.container"]
+    found = {"processes": procs, "configured": cfg}
+    names = {i: jobdefs.def_name(i) for i in ("ubuntu:22.04", "quay.io/nextflow/bash", "biocontainers/foo:1")}
+    text = jobdefs.override_config(found, names)
+    assert "process.container = 'job-definition://vwbnf-quay-io-nextflow-bash'" in text
+    assert "process { withName: 'A' { container = 'job-definition://vwbnf-ubuntu-22-04' } }" in text

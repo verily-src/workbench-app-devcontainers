@@ -20,13 +20,14 @@ def new_workflow_id(display_name: str) -> str:
     return f"{config.WF_PREFIX}{config.slugify(display_name, 40)}-{uuid.uuid4().hex[:8]}"
 
 
-def encode(display_name: str, description: str, source: dict) -> str:
+def encode(display_name: str, description: str, source: dict, containers: Optional[list] = None) -> str:
     return json.dumps(
         {
             "displayName": display_name,
             "description": description or "",
             "type": "NEXTFLOW",
             "source": source,
+            "containers": containers or [],
             "created": int(time.time()),
         },
         separators=(",", ":"),
@@ -46,7 +47,7 @@ def decode(job_def: dict) -> Optional[dict]:
     return data
 
 
-def register(display_name: str, description: str, source: dict, region: Optional[str] = None) -> dict:
+def register(display_name: str, description: str, source: dict, region: Optional[str] = None, containers: Optional[list] = None) -> dict:
     ws = wbcli.workspace()
     wf_id = new_workflow_id(display_name)
     batch = awsutil.client("batch", region)
@@ -54,7 +55,7 @@ def register(display_name: str, description: str, source: dict, region: Optional
         jobDefinitionName=wf_id,
         type="container",
         platformCapabilities=["EC2"],
-        parameters={PARAM_KEY: encode(display_name, description, source)},
+        parameters={PARAM_KEY: encode(display_name, description, source, containers)},
         containerProperties={
             "image": _PLACEHOLDER_IMAGE,
             "command": ["true"],

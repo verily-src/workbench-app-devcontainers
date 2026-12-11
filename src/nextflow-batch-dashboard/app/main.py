@@ -1,5 +1,6 @@
 """FastAPI backend for the Nextflow-on-AWS-Batch dashboard."""
 import logging
+import shutil
 from pathlib import Path
 from typing import Optional
 
@@ -9,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import awsutil, config, registry, runs, sources, wbcli
+from . import awsutil, config, jobdefs, registry, runs, sources, wbcli
 
 log = logging.getLogger("nfdash")
 app = FastAPI(title="Nextflow on AWS Batch dashboard")
@@ -133,7 +134,17 @@ def create_workflow(req: CreateWorkflow):
     if bool(req.bucketSource) == bool(req.gitSource):
         raise HTTPException(400, "Provide exactly one of bucketSource or gitSource.")
     source = (req.bucketSource or req.gitSource).model_dump()
-    return registry.register(req.displayName.strip(), req.description.strip(), source)
+    containers, registered, warning = [], [], None
+    workdir = jobdefs.temp_dir()
+    try:
+        prepared = jobdefs.prepare(source, workdir, region=config.DEFAULT_REGION)
+        containers, registered = prepared["images"], prepared["registered"]
+    except Exception as exc:  # the workflow can still be added; containers are then handled at run time
+        warning = f"Could not pre-register container job definitions: {exc}"
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+    wf = registry.register(req.displayName.strip(), req.description.strip(), source, containers=containers)
+    return {**wf, "registeredContainers": registered, "warning": warning}
 
 
 @app.get("/api/workflows/{workflow_id}")

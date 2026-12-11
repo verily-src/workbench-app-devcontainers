@@ -145,7 +145,7 @@ async function renderSetup(main) {
     const entries = src.type === 'git'
       ? [['Type', 'Nextflow'], ['Source', 'GitHub'], ['Repository', `${src.owner}/${src.repo}`], [src.refType === 'tag' ? 'Tag' : 'Branch', src.ref], ['Path', src.path]]
       : [['Type', 'Nextflow'], ['Source', 'S3'], ['Source S3 folder', src.bucketResourceId], ['Path', src.path]];
-    entries.push(['Added', fmtDate(w.created * 1000)], ['Job definition', w.id]);
+    entries.push(['Containers', (w.containers || []).join(', ') || 'None found (registered at run time)'], ['Added', fmtDate(w.created * 1000)], ['Job definition', w.id]);
     details.replaceChildren(h('div', { class: 'details-paper' },
       h('div', { class: 'details-head' },
         h('div', { class: 'details-title' }, w.displayName),
@@ -230,7 +230,7 @@ function addWorkflowFlow() {
     const payload = { displayName: m.name, description: m.description };
     if (m.sourceType === 'bucket') payload.bucketSource = { bucketResourceId: m.bucket, nfKind: m.nfKind, path: m.path };
     else payload.gitSource = { owner: m.repo.owner, repo: m.repo.repo, ref: m.ref, refType: m.refType, nfKind: m.nfKind, path: m.path };
-    try { await api('/workflows', { method: 'POST', body: payload }); closeOverlay(); window.__reloadWorkflows && window.__reloadWorkflows(); }
+    try { const res = await api('/workflows', { method: 'POST', body: payload }); closeOverlay(); banner(res.warning || ''); window.__reloadWorkflows && window.__reloadWorkflows(); }
     catch (e) { err.textContent = e.message; }
   };
   stepOne();

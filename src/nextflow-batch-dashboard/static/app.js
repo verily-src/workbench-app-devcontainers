@@ -72,7 +72,7 @@ const flyover = {
       this.body, this.actions));
     o.hidden = false; o.onclick = (e) => { if (e.target === o) closeOverlay(); };
   },
-  set(body, actions) { this.body.replaceChildren(...[].concat(body)); this.actions.replaceChildren(...[].concat(actions || [])); },
+  set(body, actions) { const flat = (x) => [].concat(x || []).flat(Infinity).filter((n) => n != null && n !== false); this.body.replaceChildren(...flat(body)); this.actions.replaceChildren(...flat(actions)); },
 };
 function closeOverlay() { const o = $('#overlay'); o.hidden = true; o.replaceChildren(); }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOverlay(); });

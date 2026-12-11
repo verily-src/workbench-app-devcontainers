@@ -71,9 +71,11 @@ if ! mamba --version &>/dev/null; then
 fi
 
 # Install the samtools family of tools in a separate environment since some of
-# the other tools depend on old versions of these.
+# the other tools depend on old versions of these. bgenix is here too: its
+# libboost-python dependency makes the environment 2 solve run for hours.
 readonly CONDA_PACKAGES_SAMTOOLS=(
     "bioconda::bcftools>=1.23"
+    "conda-forge::bgenix"
     "bioconda::htslib>=1.23" # includes bgzip and tabix
     "bioconda::samtools>=1.23"
 )
@@ -86,7 +88,6 @@ readonly CONDA_PACKAGES_BINARIES=(
     "conda-forge::pip"
     "conda-forge::perl>=5.32"
     "bioconda::bedtools"
-    "conda-forge::bgenix"
     "conda-forge::cromwell"
     "bioconda::ensembl-vep>=115"
     "bioconda::nextflow=25.10.2"

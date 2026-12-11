@@ -264,3 +264,10 @@ def test_jobdefs_names_and_overrides():
     text = jobdefs.override_config(found, names)
     assert "process.container = 'job-definition://vwbnf-quay-io-nextflow-bash'" in text
     assert "process { withName: 'A' { container = 'job-definition://vwbnf-ubuntu-22-04' } }" in text
+
+
+def test_parse_inspect_ignores_launcher_banner():
+    from app import jobdefs
+
+    out = 'Downloading nextflow dependencies. It may require a few seconds, please wait .. \x1b[K{"processes": [{"name": "A", "container": "x:1"}]}\n'
+    assert jobdefs.parse_inspect(out) == [{"name": "A", "image": "x:1"}]

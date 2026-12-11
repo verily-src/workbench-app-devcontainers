@@ -45,8 +45,13 @@ def def_name(image: str) -> str:
 
 def parse_inspect(output: str) -> list[dict]:
     """[{'name': process, 'image': container}] from `nextflow inspect -format json`."""
+    # The first Nextflow call in a fresh container prints "Downloading nextflow dependencies..." to
+    # stdout before the JSON, so decode from the first brace.
+    start = output.find("{")
     try:
-        data = json.loads(output)
+        if start < 0:
+            raise ValueError("no JSON object in output")
+        data, _ = json.JSONDecoder().raw_decode(output[start:])
     except ValueError as exc:
         raise DiscoveryError(f"Could not parse `nextflow inspect` output: {exc}")
     return [

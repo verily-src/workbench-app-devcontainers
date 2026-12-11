@@ -10,9 +10,12 @@ import time
 import uuid
 from typing import Optional
 
+from botocore.exceptions import ClientError
+
 from . import awsutil, config, wbcli
 
 PARAM_KEY = "vwb_workflow"
+DELETED_TAG = "vwb-deleted"
 _PLACEHOLDER_IMAGE = "public.ecr.aws/docker/library/busybox:stable"
 
 
@@ -87,6 +90,7 @@ def _mine(job_defs: list[dict]) -> list[dict]:
         for jd in job_defs
         if jd["jobDefinitionName"].startswith(config.WF_PREFIX)
         and (jd.get("tags") or {}).get(config.WORKSPACE_TAG) == ws_uuid
+        and (jd.get("tags") or {}).get(DELETED_TAG) != "true"
     ]
 
 
@@ -111,11 +115,23 @@ def get(wf_id: str, region: Optional[str] = None) -> dict:
 
 
 def delete(wf_id: str, region: Optional[str] = None) -> int:
-    """Deregister every active revision. Returns the number deregistered."""
+    """Deregister every active revision. Returns the number removed.
+
+    If the workspace-user policy denies DeregisterJobDefinition, fall back to tagging the revision
+    `vwb-deleted=true` (TagResource is allowed with the WorkspaceId tag); deleted entries are hidden
+    from the list, though the definition itself stays ACTIVE in Batch."""
     defs = _mine(_active_definitions(region, wf_id))
     if not defs:
         raise KeyError(wf_id)
     batch = awsutil.client("batch", region)
+    ws_uuid = wbcli.workspace()["uuid"]
     for jd in defs:
-        batch.deregister_job_definition(jobDefinition=f"{jd['jobDefinitionName']}:{jd['revision']}")
+        try:
+            batch.deregister_job_definition(jobDefinition=f"{jd['jobDefinitionName']}:{jd['revision']}")
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") not in ("AccessDeniedException", "AccessDenied"):
+                raise
+            batch.tag_resource(
+                resourceArn=jd["jobDefinitionArn"], tags={config.WORKSPACE_TAG: ws_uuid, DELETED_TAG: "true"}
+            )
     return len(defs)

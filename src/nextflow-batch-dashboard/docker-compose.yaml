@@ -1,0 +1,44 @@
+services:
+  app:
+    # The container name must be "application-server"
+    container_name: "application-server"
+    shm_size: "${templateOption:shmSize}"
+    mem_limit: "${templateOption:memoryLimit}"
+    build:
+      context: .
+    restart: always
+    environment:
+      # Workbench writes the per-workspace AWS profiles here (see setup-bashrc.sh).
+      AWS_CONFIG_FILE: /root/.workbench/workspace.conf
+      AWS_VAULT_BACKEND: file
+      AWS_VAULT_FILE_PASSPHRASE: ""
+      NFDASH_DATA_DIR: /root/work/nextflow-dashboard
+    volumes:
+      - .:/workspace:cached
+      - work:/root/work
+      # The Workbench CLI config (and the AWS profile file) written by post-startup.sh lives
+      # in the container's /root/.workbench; keep it across restarts.
+      - workbench-config:/root/.workbench
+    # The port specified here will be forwarded and accessible from the Workbench UI.
+    ports:
+      - 8080:8080
+    # The service must be connected to the "app-network" Docker network
+    networks:
+      - app-network
+    # SYS_ADMIN and fuse are required to mount workspace resources into the container.
+    cap_add:
+      - SYS_ADMIN
+    devices:
+      - /dev/fuse
+    security_opt:
+      - apparmor:unconfined
+
+volumes:
+  work:
+  workbench-config:
+
+networks:
+  # The Docker network must be named "app-network". This is an external network
+  # that is created outside of this docker-compose file.
+  app-network:
+    external: true

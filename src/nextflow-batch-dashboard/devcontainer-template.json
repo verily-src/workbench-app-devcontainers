@@ -1,0 +1,30 @@
+{
+  "id": "nextflow-batch-dashboard",
+  "version": "0.1.0",
+  "name": "Nextflow on AWS Batch dashboard",
+  "description": "A Workflows-style dashboard for importing Nextflow workflows (GitHub or workspace S3 folders) and running them on AWS Batch, with run status and logs.",
+  "options": {
+    "cloud": {
+      "type": "string",
+      "enum": ["aws"],
+      "default": "aws",
+      "description": "Cloud provider (AWS only: this app runs Nextflow on AWS Batch)"
+    },
+    "login": {
+      "type": "string",
+      "description": "Whether to log in to workbench CLI",
+      "proposals": ["true", "false"],
+      "default": "true"
+    },
+    "shmSize": {
+      "type": "string",
+      "description": "Shared memory size for the application-server container",
+      "default": "256m"
+    },
+    "memoryLimit": {
+      "type": "string",
+      "description": "Memory limit for the application-server container (the Nextflow head process runs here)",
+      "default": "8192m"
+    }
+  }
+}

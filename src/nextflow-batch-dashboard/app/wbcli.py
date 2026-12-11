@@ -3,6 +3,7 @@ import json
 import os
 import re
 import subprocess
+import threading
 import time
 from typing import Any, Optional
 
@@ -15,14 +16,50 @@ class WbError(RuntimeError):
     pass
 
 
+_LOCK = threading.Lock()
+_REFRESHING: set[str] = set()
+
+
 def _cached(key: str, ttl: float, fn):
+    """Cache with stale-while-revalidate: `wb` calls can take 15s+, so once a value exists it is
+    always returned immediately and refreshed in the background after `ttl` seconds."""
     now = time.time()
     hit = _CACHE.get(key)
     if hit and now - hit[0] < ttl:
         return hit[1]
+    if hit:
+        with _LOCK:
+            start = key not in _REFRESHING
+            if start:
+                _REFRESHING.add(key)
+        if start:
+            def refresh():
+                try:
+                    _CACHE[key] = (time.time(), fn())
+                except Exception:  # keep serving the stale value; the next call retries
+                    pass
+                finally:
+                    with _LOCK:
+                        _REFRESHING.discard(key)
+
+            threading.Thread(target=refresh, daemon=True).start()
+        return hit[1]
     value = fn()
-    _CACHE[key] = (now, value)
+    _CACHE[key] = (time.time(), value)
     return value
+
+
+def warm() -> None:
+    """Prime the slow `wb` lookups in the background at app start."""
+    for fn in (workspace, s3_resources):
+        threading.Thread(target=lambda f=fn: _safe(f), daemon=True).start()
+
+
+def _safe(fn) -> None:
+    try:
+        fn()
+    except Exception:
+        pass
 
 
 def run(args: list[str], timeout: int = 60) -> str:
@@ -54,7 +91,7 @@ def workspace() -> dict:
             "name": info.get("name") or info.get("displayName") or info.get("id", ""),
         }
 
-    return _cached("workspace", 300, load)
+    return _cached("workspace", 3600, load)
 
 
 def s3_resources() -> list[dict]:
@@ -75,7 +112,7 @@ def s3_resources() -> list[dict]:
             out.append({"id": res["id"], "type": rtype, "bucket": bucket, "prefix": prefix.strip("/")})
         return out
 
-    return _cached("s3_resources", 60, load)
+    return _cached("s3_resources", 600, load)
 
 
 _S3_URI_RE = re.compile(r"s3://([^/\s]+)/?(\S*)")

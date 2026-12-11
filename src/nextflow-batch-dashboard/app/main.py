@@ -17,6 +17,11 @@ app = FastAPI(title="Nextflow on AWS Batch dashboard")
 STATIC = Path(__file__).resolve().parent.parent / "static"
 
 
+@app.on_event("startup")
+def _warm_caches():
+    wbcli.warm()
+
+
 @app.exception_handler(wbcli.WbError)
 async def _wb_error(_, exc: wbcli.WbError):
     return JSONResponse({"detail": str(exc)}, status_code=503)

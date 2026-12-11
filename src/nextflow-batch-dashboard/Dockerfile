@@ -6,7 +6,7 @@ ARG NXF_VER=25.10.2
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-        ca-certificates curl git jq unzip bash procps default-jre-headless && \
+        ca-certificates curl git jq unzip bash procps sudo default-jre-headless && \
     rm -rf /var/lib/apt/lists/*
 
 # Nextflow (pinned to the version the Workbench workflow manager uses on GCP).

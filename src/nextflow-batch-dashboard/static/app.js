@@ -172,10 +172,10 @@ function addWorkflowFlow() {
       if (!items.length) return h('div', { class: 'hint' }, m.nfKind === 'folder' ? 'No folders containing main.nf found.' : 'No .nf files found.');
       return select(items.map((p) => ({ value: p, label: p })), { value: m.path, placeholder: 'Select…', onchange: (v) => (m.path = v) });
     };
-    const loadBucket = async () => { err.textContent = ''; try { m.candidates = await api(`/buckets/${encodeURIComponent(m.bucket)}/nextflow`); m.path = ''; stepOne(); } catch (e) { err.textContent = e.message; } };
-    const loadFiles = async () => { m.candidates = await api(`/git/files?owner=${m.repo.owner}&repo=${m.repo.repo}&ref=${encodeURIComponent(m.ref)}`); m.path = ''; stepOne(); };
+    const loadBucket = async () => { err.textContent = 'Loading…'; try { m.candidates = await api(`/buckets/${encodeURIComponent(m.bucket)}/nextflow`); m.path = ''; err.textContent = ''; stepOne(); } catch (e) { err.textContent = e.message; } };
+    const loadFiles = async () => { err.textContent = 'Loading files…'; m.candidates = await api(`/git/files?owner=${m.repo.owner}&repo=${m.repo.repo}&ref=${encodeURIComponent(m.ref)}`); m.path = ''; err.textContent = ''; stepOne(); };
     const loadRepo = async () => {
-      err.textContent = '';
+      err.textContent = 'Loading repository…';
       try {
         m.repo = await api('/git/repo?url=' + encodeURIComponent(m.gitUrl));
         m.ref = (m.repo.refHint && [...m.repo.branches, ...m.repo.tags].includes(m.repo.refHint)) ? m.repo.refHint : m.repo.defaultBranch;

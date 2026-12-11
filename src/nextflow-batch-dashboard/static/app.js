@@ -35,7 +35,18 @@ function btn(label, { variant = 'outlined', tone = '', icon: ic, onclick, disabl
 }
 const chip = (status) => h('span', { class: 'chip ' + status }, status);
 
+let pending = 0;
+function setBusy(delta) {
+  pending += delta;
+  const el = $('#busy');
+  if (el) el.hidden = pending <= 0;
+}
 async function api(path, opts = {}) {
+  if (opts.quiet) return apiCall(path, opts);
+  setBusy(1);
+  try { return await apiCall(path, opts); } finally { setBusy(-1); }
+}
+async function apiCall(path, opts) {
   const res = await fetch('api' + path, {
     method: opts.method || 'GET',
     headers: opts.body ? { 'Content-Type': 'application/json' } : {},
@@ -270,11 +281,11 @@ async function renderStatus(main) {
   const statusSel = select(['', 'RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED'].map((s) => ({ value: s, label: s || 'All statuses' })), { onchange: () => load() });
   const holder = h('div');
   main.replaceChildren(h('div', { class: 'page-primary' }, sectionHeader('Jobs', h('div', { class: 'toolbar' }, search, statusSel)), holder));
-  search.addEventListener('input', () => load());
-  const load = async () => {
+  search.addEventListener('input', () => load(true));
+  const load = async (quiet = false) => {
     try {
       const q = new URLSearchParams(); if (search.value) q.set('search', search.value); if (statusSel.value) q.set('status', statusSel.value);
-      state.runs = (await api('/runs?' + q)).runs;
+      state.runs = (await api('/runs?' + q, { quiet })).runs;
     } catch (e) { banner(e.message); return; }
     holder.replaceChildren(state.runs.length === 0
       ? h('div', { class: 'empty' }, h('div', { class: 'display6' }, 'No jobs yet'), h('div', { class: 'muted' }, 'Run a workflow from the Setup tab to see its status here.'))
@@ -286,7 +297,7 @@ async function renderStatus(main) {
             h('td', {}, chip(r.status)), h('td', {}, r.queueType === 'spot' ? 'Spot' : 'On-Demand'), h('td', { class: 'nowrap' }, fmtDate(r.created))))))));
   };
   await load();
-  state.timer = setInterval(load, 5000);
+  state.timer = setInterval(() => load(true), 5000);
 }
 
 // ---------- Run detail: status, tasks, logs ----------
@@ -297,9 +308,9 @@ async function renderRunDetail(main) {
     h('div', { class: 'cards', style: 'margin-top:24px' }, tasks, logs)));
   let logOffset = 0; const logBox = h('div', { class: 'logbox' }, 'Loading…'); let logLoaded = false;
   logs.replaceChildren(h('h2', { class: 'display6 section-title' }, 'Logs'), h('div', { class: 'hint', style: 'margin:-8px 0 8px' }, 'nextflow.log'), logBox);
-  const refresh = async () => {
+  const refresh = async (quiet = false) => {
     let r;
-    try { r = await api('/runs/' + state.runId); } catch (e) { banner(e.message); return; }
+    try { r = await api('/runs/' + state.runId, { quiet }); } catch (e) { banner(e.message); return; }
     const terminal = ['COMPLETED', 'FAILED', 'CANCELLED', 'DELETED'].includes(r.status);
     const actions = [
       !terminal ? btn('Abort', { tone: 'error', onclick: async () => { try { await api(`/runs/${r.id}/cancel`, { method: 'POST' }); refresh(); } catch (e) { banner(e.message); } } }) : null,
@@ -312,7 +323,7 @@ async function renderRunDetail(main) {
       h('div', { class: 'details-table' }, [['Workflow', r.workflowName], ['Run ID', r.id], ['Compute', `${r.queueType} · ${r.queue}`], ['Output', r.outputUri], ['Work dir', r.workDir]]
         .flatMap(([k, v]) => [h('div', {}, k), h('div', { class: k === 'Workflow' || k === 'Compute' ? '' : 'mono' }, v)])));
     try {
-      const t = (await api(`/runs/${r.id}/trace`)).tasks;
+      const t = (await api(`/runs/${r.id}/trace`, { quiet })).tasks;
       tasks.replaceChildren(h('h2', { class: 'display6 section-title' }, `Tasks (${t.length})`), t.length === 0 ? h('div', { class: 'muted body2' }, 'No task trace yet.') :
         h('div', { class: 'table-container' }, h('table', {},
           h('colgroup', {}, h('col', { style: 'width:22%' }), h('col', { style: 'width:30%' }), h('col', { style: 'width:14%' }), h('col', { style: 'width:8%' }), h('col', { style: 'width:14%' }), h('col', { style: 'width:12%' })),
@@ -323,7 +334,7 @@ async function renderRunDetail(main) {
     try {
       let more = true;
       while (more) {
-        const page = await api(`/runs/${r.id}/logs?offset=${logOffset}&limit=1000`);
+        const page = await api(`/runs/${r.id}/logs?offset=${logOffset}&limit=1000`, { quiet });
         if (!logLoaded) { logBox.textContent = ''; logLoaded = true; }
         logBox.append(page.messages.map((m) => m.message).join('\n') + (page.messages.length ? '\n' : ''));
         if (page.next == null) { more = false; logOffset += page.messages.length; } else logOffset = page.next;
@@ -333,7 +344,7 @@ async function renderRunDetail(main) {
     if (terminal) clearInterval(state.timer);
   };
   await refresh();
-  state.timer = setInterval(refresh, 5000);
+  state.timer = setInterval(() => refresh(true), 5000);
 }
 
 async function taskLogs(runId, row) {

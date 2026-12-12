@@ -32,6 +32,10 @@ class RunError(ValueError):
     pass
 
 
+class _SkipDiscovery(Exception):
+    pass
+
+
 def _q(value: str) -> str:
     return "'" + str(value).replace("\\", "\\\\").replace("'", "\\'") + "'"
 
@@ -67,7 +71,7 @@ def build_config(
 def build_nextflow_args(
     *, target: str, run_id: str, work_dir: str, git_ref: Optional[str] = None,
     main_script: Optional[str] = None, profile: Optional[str] = None,
-    params_file: Optional[str] = None, resume: bool = False,
+    params_file: Optional[str] = None, resume: bool = False, extra_params: Optional[dict] = None,
 ) -> list[str]:
     args = [
         "nextflow", "-log", "nextflow.log", "run", target,
@@ -87,6 +91,8 @@ def build_nextflow_args(
         args += ["-params-file", params_file]
     if resume:
         args += ["-resume"]
+    for key, value in (extra_params or {}).items():
+        args += [f"--{key}", str(value)]
     return args
 
 
@@ -203,8 +209,9 @@ def start_run(
     queue_type: str = "spot", region: Optional[str] = None, profile: Optional[str] = None,
     params_resource_id: Optional[str] = None, params_path: Optional[str] = None, resume: bool = False,
 ) -> dict:
-    if queue_type not in ("spot", "ondemand"):
-        raise RunError("queueType must be 'spot' or 'ondemand'.")
+    local = queue_type == "local"
+    if queue_type not in ("spot", "ondemand", "local"):
+        raise RunError("queueType must be 'spot', 'ondemand' or 'local'.")
     if not config.valid_output_path(output_path):
         raise RunError("Output path may contain only letters, numbers, '_', '-' and '/' separators.")
     active = [r for r in list_runs() if r["status"] in ("PENDING", "STARTING", "RUNNING")]
@@ -213,7 +220,8 @@ def start_run(
 
     region = region or config.DEFAULT_REGION
     info = awsutil.discover(region)
-    queue = info["queues"].get(queue_type)
+    # In local mode the queue is only handed to the workflow as a parameter (batchQueue).
+    queue = (info["queues"].get("spot") or info["queues"].get("ondemand")) if local else info["queues"].get(queue_type)
     if not queue:
         raise RunError(f"No enabled {queue_type} Nextflow queue found in {region}.")
     if not info["taskRoleArn"]:
@@ -228,7 +236,8 @@ def start_run(
     run_dir.mkdir(parents=True)
     key_prefix = "/".join(p for p in (bucket["prefix"], output_path.strip("/"), run_id) if p)
     out_uri = f"s3://{bucket['bucket']}/{key_prefix}"
-    work_dir = f"{out_uri}/work"
+    # Local executor: tasks and their work directory live on this VM, so no S3 staging is needed.
+    work_dir = str(run_dir / "work") if local else f"{out_uri}/work"
 
     src = workflow["source"]
     git_ref = main_script = None
@@ -265,14 +274,20 @@ def start_run(
     # Nextflow cannot register job definitions here (the policy needs the WorkspaceId tag), so make
     # sure tagged definitions exist for every container this run uses -- including ones that differ
     # from those found when the workflow was added (other profile/params) -- and point Nextflow at them.
+    if local:
+        run_config = "process.executor = 'local'\n" + f"trace.fields = {_q(TRACE_FIELDS)}\n"
     known = set(workflow.get("containers") or [])
     containers, registered_now, discovery_error = [], [], None
     try:
+        if local:
+            raise _SkipDiscovery()
         prepared = jobdefs.prepare(
             src, run_dir / "inspect", region=region, profile=profile, params_file=params_file
         )
         containers, registered_now = prepared["images"], prepared["registered"]
         run_config += prepared["overrides"]
+    except _SkipDiscovery:
+        pass
     except Exception as exc:
         discovery_error = str(exc)
         with open(run_dir / "launcher.log", "a") as log:
@@ -304,6 +319,10 @@ def start_run(
     args = build_nextflow_args(
         target=target, run_id=run_id, work_dir=work_dir, git_ref=git_ref, main_script=main_script,
         profile=profile, params_file=params_file, resume=resume,
+        extra_params=(
+            {"batchQueue": queue, "batchTaskRole": info["taskRoleArn"], "workspaceId": ws["uuid"], "awsRegion": region}
+            if local else None
+        ),
     )
     launcher = run_dir / "launch.sh"
     launcher.write_text(

@@ -246,7 +246,7 @@ function runWorkflowFlow(w) {
   const step1 = () => flyover.set([
     h('div', { class: 'stepper' }, 'Step 1 of 3 · Enter job details'),
     field('Job name', h('input', { type: 'text', value: m.name, oninput: (e) => (m.name = e.target.value) })),
-    field('Compute', select([{ value: 'spot', label: 'Spot (cheaper, can be interrupted)' }, { value: 'ondemand', label: 'On-Demand' }].filter((o) => state.cfg.queues[o.value]), { value: m.queueType, onchange: (v) => (m.queueType = v) })),
+    field('Compute', select([{ value: 'spot', label: 'Spot (cheaper, can be interrupted)' }, { value: 'ondemand', label: 'On-Demand' }].filter((o) => state.cfg.queues[o.value]).concat([{ value: 'local', label: 'This VM (local executor)' }]), { value: m.queueType, onchange: (v) => (m.queueType = v) }), '"This VM" runs the tasks on the app VM with a local work directory (no S3 staging). The workflow then receives --batchQueue, --batchTaskRole, --workspaceId and --awsRegion so it can submit its own Batch jobs.'),
     field('Nextflow profiles (optional)', h('input', { type: 'text', value: m.profile, oninput: (e) => (m.profile = e.target.value) }), 'Comma separated, e.g. test,docker'),
     err], [btn('Cancel', { variant: 'text', onclick: closeOverlay }), btn('Next', { variant: 'filled', onclick: step2 })]);
   const step2 = () => {
@@ -294,7 +294,7 @@ async function renderStatus(main) {
           h('thead', {}, h('tr', {}, ['Job name', 'Workflow', 'Status', 'Compute', 'Created'].map((c) => h('th', {}, c)))),
           h('tbody', {}, state.runs.map((r) => h('tr', { class: 'row', tabindex: '0', onclick: () => { state.runId = r.id; render(); }, onkeydown: (e) => { if (e.key === 'Enter') { state.runId = r.id; render(); } } },
             h('td', { class: 'name' }, h('div', {}, r.name), h('div', { class: 'mono muted' }, r.id)), h('td', {}, r.workflowName),
-            h('td', {}, chip(r.status)), h('td', {}, r.queueType === 'spot' ? 'Spot' : 'On-Demand'), h('td', { class: 'nowrap' }, fmtDate(r.created))))))));
+            h('td', {}, chip(r.status)), h('td', {}, ({ spot: 'Spot', ondemand: 'On-Demand', local: 'This VM' })[r.queueType] || r.queueType), h('td', { class: 'nowrap' }, fmtDate(r.created))))))));
   };
   await load();
   state.timer = setInterval(() => load(true), 5000);

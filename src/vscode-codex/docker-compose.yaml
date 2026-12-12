@@ -1,0 +1,38 @@
+version: "2.4"
+services:
+  app:
+    container_name: "application-server"
+    shm_size: "${templateOption:shmSize}"
+    mem_limit: "${templateOption:memoryLimit}"
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: always
+    volumes:
+      - .:/workspace:cached
+      - work:/config:cached
+    tmpfs:
+      - /config/workspace:uid=911,gid=911
+    ports:
+      - "8443:8443"
+    environment:
+      USER: "abc"
+      DEFAULT_WORKSPACE: "/config"
+      SUDO_PASSWORD: "pwd"
+    networks:
+      - app-network
+    cap_add:
+      - SYS_ADMIN
+    devices:
+      - /dev/fuse
+    security_opt:
+      - apparmor:unconfined
+      # Let Codex build its own bubblewrap sandbox inside this container.
+      # Docker's default seccomp profile blocks pivot_root, which bubblewrap
+      # needs, even with SYS_ADMIN. Same setting as Codex's secure devcontainer.
+      - seccomp:unconfined
+networks:
+  app-network:
+    external: true
+volumes:
+  work:

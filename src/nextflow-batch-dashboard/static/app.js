@@ -117,7 +117,7 @@ async function renderSetup(main) {
     draw();
   };
   const draw = () => {
-    const header = sectionHeader('Workflows', [btn('Run Batch demo', { variant: 'outlined', onclick: batchDemoFlow }), btn('Add workflow', { variant: 'filled', icon: 'add', onclick: addWorkflowFlow })]);
+    const header = sectionHeader('Workflows', btn('Add workflow', { variant: 'filled', icon: 'add', onclick: addWorkflowFlow }));
     if (!loaded) { primary.replaceChildren(header); details.hidden = true; return; }
     if (!state.workflows.length) {
       primary.replaceChildren(header, h('div', { class: 'empty' },
@@ -273,26 +273,6 @@ function runWorkflowFlow(w) {
     } catch (e) { err.textContent = e.message; }
   };
   step1();
-}
-
-// ---------- Batch demo (local Nextflow executor, one AWS Batch job, no S3 for the job) ----------
-function batchDemoFlow() {
-  const m = { greeting: 'Hello from AWS Batch via Nextflow', queueType: state.cfg.queues.spot ? 'spot' : 'ondemand', outBucket: state.cfg.buckets[0]?.id || '', outPath: 'batch-demo' };
-  const err = h('div', { class: 'err' });
-  flyover.open('Run Batch demo');
-  flyover.set([
-    h('div', { class: 'stepper' }, 'Nextflow runs on this app VM; its one process submits an AWS Batch job'),
-    field('Greeting', h('input', { type: 'text', value: m.greeting, oninput: (e) => (m.greeting = e.target.value) }), 'Letters, numbers, spaces and . , ! _ - only.'),
-    field('Compute', select([{ value: 'spot', label: 'Spot' }, { value: 'ondemand', label: 'On-Demand' }].filter((o) => state.cfg.queues[o.value]), { value: m.queueType, onchange: (v) => (m.queueType = v) })),
-    field('Log bucket', select(state.cfg.buckets.map((b) => ({ value: b.id, label: b.id })), { value: m.outBucket, onchange: (v) => (m.outBucket = v) })),
-    field('Log folder', h('input', { type: 'text', value: m.outPath, oninput: (e) => (m.outPath = e.target.value) })),
-    err,
-  ], [btn('Cancel', { variant: 'text', onclick: closeOverlay }), btn('Run demo', { variant: 'filled', onclick: async () => {
-    try {
-      await api('/runs', { method: 'POST', body: { demoGreeting: m.greeting, outputResourceId: m.outBucket, outputResourcePath: m.outPath, queueType: m.queueType, displayName: 'Batch hello demo' } });
-      closeOverlay(); switchTab('status');
-    } catch (e) { err.textContent = e.message; }
-  } })]);
 }
 
 // ---------- Job status tab ----------

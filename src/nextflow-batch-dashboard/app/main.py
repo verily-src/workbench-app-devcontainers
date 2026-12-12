@@ -163,8 +163,7 @@ def delete_workflow(workflow_id: str):
 
 
 class StartRun(BaseModel):
-    workflowId: Optional[str] = None
-    demoGreeting: Optional[str] = None
+    workflowId: str
     outputResourceId: str
     outputResourcePath: str
     displayName: Optional[str] = None
@@ -178,10 +177,7 @@ class StartRun(BaseModel):
 
 @app.post("/api/runs", status_code=202)
 def start_run(req: StartRun):
-    if not req.workflowId and req.demoGreeting is None:
-        raise HTTPException(400, "Provide workflowId or demoGreeting.")
     return runs.start_run(
-        demo_greeting=req.demoGreeting,
         workflow_id=req.workflowId,
         output_resource_id=req.outputResourceId,
         output_path=req.outputResourcePath.strip("/"),

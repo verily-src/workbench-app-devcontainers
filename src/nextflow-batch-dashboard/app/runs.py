@@ -8,7 +8,6 @@ import csv
 import io
 import json
 import os
-import re
 import shlex
 import shutil
 import signal
@@ -31,15 +30,6 @@ MAX_ACTIVE_RUNS = int(os.environ.get("NFDASH_MAX_ACTIVE_RUNS", "5"))
 
 class RunError(ValueError):
     pass
-
-
-class _SkipDiscovery(Exception):
-    pass
-
-
-DEMO_SCRIPT = Path(__file__).resolve().parent / "demo" / "batch_hello.nf"
-DEMO_IMAGE = "public.ecr.aws/docker/library/busybox:stable"
-DEMO_GREETING_RE = re.compile(r"^[A-Za-z0-9 _.,!-]{1,80}$")
 
 
 def _q(value: str) -> str:
@@ -212,9 +202,7 @@ def start_run(
     *, workflow_id: str, output_resource_id: str, output_path: str, name: Optional[str],
     queue_type: str = "spot", region: Optional[str] = None, profile: Optional[str] = None,
     params_resource_id: Optional[str] = None, params_path: Optional[str] = None, resume: bool = False,
-    demo_greeting: Optional[str] = None,
 ) -> dict:
-    """Start a run. With `demo_greeting`, run the bundled local-executor demo instead of a workflow."""
     if queue_type not in ("spot", "ondemand"):
         raise RunError("queueType must be 'spot' or 'ondemand'.")
     if not config.valid_output_path(output_path):
@@ -231,14 +219,7 @@ def start_run(
     if not info["taskRoleArn"]:
         raise RunError("Could not determine the Batch task role; set NFDASH_TASK_ROLE_ARN.")
 
-    demo = demo_greeting is not None
-    if demo:
-        if not DEMO_GREETING_RE.match(demo_greeting):
-            raise RunError("The greeting may contain only letters, numbers, spaces and . , ! _ -")
-        workflow = {"displayName": "Batch hello demo (local executor)", "containers": []}
-        workflow_id = "builtin-batch-hello"
-    else:
-        workflow = registry.get(workflow_id, region)
+    workflow = registry.get(workflow_id, region)
     bucket = wbcli.find_bucket(output_resource_id)
     ws = wbcli.workspace()
 
@@ -249,16 +230,10 @@ def start_run(
     out_uri = f"s3://{bucket['bucket']}/{key_prefix}"
     work_dir = f"{out_uri}/work"
 
-    src = workflow.get("source") or {"type": "builtin"}
+    src = workflow["source"]
     git_ref = main_script = None
     scm = False
-    if demo:
-        work_dir = str(run_dir / "work")
-        script = run_dir / "src" / "batch_hello.nf"
-        script.parent.mkdir(parents=True)
-        shutil.copy(DEMO_SCRIPT, script)
-        target = str(script)
-    elif src["type"] == "git":
+    if src["type"] == "git":
         target = f"{src['owner']}/{src['repo']}"
         git_ref = src["ref"]
         main_script = sources.entry_script(src.get("nfKind", "file"), src["path"])
@@ -287,35 +262,17 @@ def start_run(
         region=region, queue=queue, task_role=info["taskRoleArn"],
         workspace_uuid=ws["uuid"], run_id=run_id, profile=output_resource_id,
     )
-    if demo:
-        # Local executor: tasks run on this VM; only the demo's own `aws batch` calls reach Batch.
-        run_config = "process.executor = 'local'\n" + f"trace.fields = {_q(TRACE_FIELDS)}\n"
-        image = DEMO_IMAGE
-        done = jobdefs.ensure(
-            [image], region=region, workspace_uuid=ws["uuid"], task_role=info["taskRoleArn"]
-        )
-        pf = run_dir / "params.json"
-        pf.write_text(json.dumps({
-            "queue": queue, "jobdef": done["names"][image], "workspace": ws["uuid"],
-            "region": region, "greeting": demo_greeting,
-        }))
-        params_file = str(pf)
-        profile = None
     # Nextflow cannot register job definitions here (the policy needs the WorkspaceId tag), so make
     # sure tagged definitions exist for every container this run uses -- including ones that differ
     # from those found when the workflow was added (other profile/params) -- and point Nextflow at them.
     known = set(workflow.get("containers") or [])
     containers, registered_now, discovery_error = [], [], None
     try:
-        if demo:
-            raise _SkipDiscovery()
         prepared = jobdefs.prepare(
             src, run_dir / "inspect", region=region, profile=profile, params_file=params_file
         )
         containers, registered_now = prepared["images"], prepared["registered"]
         run_config += prepared["overrides"]
-    except _SkipDiscovery:
-        pass
     except Exception as exc:
         discovery_error = str(exc)
         with open(run_dir / "launcher.log", "a") as log:

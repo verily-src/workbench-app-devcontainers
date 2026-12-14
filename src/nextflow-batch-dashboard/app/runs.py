@@ -269,7 +269,7 @@ def start_run(
 
     run_config = build_config(
         region=region, queue=queue, task_role=info["taskRoleArn"],
-        workspace_uuid=ws["uuid"], run_id=run_id, profile=output_resource_id,
+        workspace_uuid=ws["uuid"], run_id=run_id, profile=awsutil.batch_profile(),
     )
     # Nextflow cannot register job definitions here (the policy needs the WorkspaceId tag), so make
     # sure tagged definitions exist for every container this run uses -- including ones that differ

@@ -22,12 +22,17 @@ def session(profile: Optional[str] = None) -> boto3.Session:
 
 
 def batch_profile() -> str:
-    """Profile used for Batch API calls. Any workspace resource profile carries the workspace-user role."""
+    """Profile for Batch API calls and the Nextflow process: one that carries the workspace-user role."""
     if os.environ.get("NFDASH_BATCH_PROFILE"):
         return os.environ["NFDASH_BATCH_PROFILE"]
     buckets = wbcli.s3_resources()
     if not buckets:
         raise wbcli.WbError("No S3 bucket resources in this workspace to take AWS credentials from.")
+    # An external-bucket profile resolves to the external-access role, which has no Batch permissions;
+    # controlled buckets/folders resolve to workspace-user, which does.
+    for res in buckets:
+        if res["type"] != "AWS_S3_EXTERNAL_BUCKET":
+            return res["id"]
     return buckets[0]["id"]
 
 

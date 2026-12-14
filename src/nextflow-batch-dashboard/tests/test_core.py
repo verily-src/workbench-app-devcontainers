@@ -153,6 +153,7 @@ def test_start_run_writes_files_and_launches(fake_batch, monkeypatch, tmp_path):
         "queues": {"spot": "q-spot", "ondemand": "q-od"}, "taskRoleArn": "arn:aws:iam::1:role/vwb-v0-3-batch-task"})
     monkeypatch.setattr(wbcli, "find_bucket", lambda rid: {"id": rid, "bucket": "bkt", "prefix": "pre"})
     monkeypatch.setattr(wbcli, "github_token", lambda: "ghp_secret")
+    monkeypatch.setattr(awsutil, "batch_profile", lambda: "out")
     monkeypatch.setattr(registry, "get", lambda wid, region=None: {
         "displayName": "Flow", "source": {"type": "git", "owner": "o", "repo": "r", "ref": "main",
                                            "nfKind": "folder", "path": "pipelines/a"}})
@@ -271,3 +272,17 @@ def test_parse_inspect_ignores_launcher_banner():
 
     out = 'Downloading nextflow dependencies. It may require a few seconds, please wait .. \x1b[K{"processes": [{"name": "A", "container": "x:1"}]}\n'
     assert jobdefs.parse_inspect(out) == [{"name": "A", "image": "x:1"}]
+
+
+def test_batch_profile_skips_external_bucket(monkeypatch):
+    from app import awsutil, wbcli
+
+    monkeypatch.delenv("NFDASH_BATCH_PROFILE", raising=False)
+    res = [
+        {"id": "ext", "type": "AWS_S3_EXTERNAL_BUCKET", "bucket": "b", "prefix": ""},
+        {"id": "folder", "type": "AWS_S3_STORAGE_FOLDER", "bucket": "c", "prefix": ""},
+    ]
+    monkeypatch.setattr(wbcli, "s3_resources", lambda: res)
+    assert awsutil.batch_profile() == "folder"
+    monkeypatch.setattr(wbcli, "s3_resources", lambda: res[:1])
+    assert awsutil.batch_profile() == "ext"

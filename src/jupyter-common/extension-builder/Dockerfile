@@ -1,4 +1,4 @@
-FROM us-west2-docker.pkg.dev/shared-pub-buckets-94mvrf/workbench-artifacts/app-jupyter-extension-builder@sha256:efb4cc2529a6d8a0cf6700477e1eaf1982054b9ef5f72fecd2e482b6d30af2a7
+FROM us-west2-docker.pkg.dev/shared-pub-buckets-94mvrf/workbench-artifacts/app-jupyter-extension-builder@sha256:3c45790647c670e48cb1aef870a08b849b92bb0d663b66e8528c0141a1f258c2
 
 COPY extension /extension
 

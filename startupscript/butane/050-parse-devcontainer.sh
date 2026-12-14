@@ -82,32 +82,22 @@ nvidia_gpu_attached() {
 
 detect_gpu() {
     # Returns 0 when NVIDIA GPUs are usable, 1 when the VM has none, and 2 when a GPU
-    # is attached but its driver did not come up in time.
+    # is attached but nvidia-smi does not work.
     #
-    # The driver is loaded by a separate boot service that can still be running when
-    # this script starts, for example on the first boot after a host OS update, when
-    # it is rebuilt for the new kernel. A failing nvidia-smi alone therefore does not
-    # mean the VM has no GPU: treating it that way recreates application-server
-    # without the GPU runtime on a VM that has, and is billed for, GPUs.
-    local waited=0
-    local -r limit="${GPU_DRIVER_WAIT_SECONDS:-600}" interval="${GPU_DRIVER_POLL_SECONDS:-10}"
-
+    # The driver service runs before this script (devcontainer.service is ordered after
+    # docker.service, which is ordered after nvidia.service), but it can still fail, for
+    # example when the driver does not build for a new kernel. A failing nvidia-smi alone
+    # therefore does not mean the VM has no GPU: treating it that way recreates
+    # application-server without the GPU runtime on a VM that has, and is billed for,
+    # GPUs. Fail instead; devcontainer.service retries this script, which covers
+    # nvidia-smi being briefly unavailable.
     if nvidia-smi > /dev/null 2>&1; then
         return 0
     fi
-    if ! nvidia_gpu_attached; then
-        return 1
+    if nvidia_gpu_attached; then
+        return 2
     fi
-    echo "NVIDIA GPU attached but nvidia-smi is not ready; waiting up to ${limit}s for the driver" >&2
-    while (( waited < limit )); do
-        sleep "${interval}"
-        waited=$(( waited + interval ))
-        if nvidia-smi > /dev/null 2>&1; then
-            echo "NVIDIA driver ready after ${waited}s" >&2
-            return 0
-        fi
-    done
-    return 2
+    return 1
 }
 
 handle_container_state_changed() {

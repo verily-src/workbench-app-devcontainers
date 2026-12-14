@@ -70,7 +70,7 @@ teardown() {
 parse() {
     docker run --rm --pull never --network none \
         -v "$REPO_ROOT:/repo:ro" -v "$CORE:/home/core" \
-        -e GPU_PCI_DEVICES -e GPU_DRIVER_WAIT_SECONDS -e GPU_DRIVER_POLL_SECONDS \
+        -e GPU_PCI_DEVICES \
         -e PATH=/home/core/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
         workbench-parser-test bash -ec '
             ln -sfn /repo /home/core/devcontainer
@@ -246,7 +246,7 @@ attach_nvidia_gpu() {
     mkdir -p "$CORE/pci/0000:00:04.0"
     printf '0x10de\n' > "$CORE/pci/0000:00:04.0/vendor"
     printf '0x030200\n' > "$CORE/pci/0000:00:04.0/class"
-    export GPU_PCI_DEVICES=/home/core/pci GPU_DRIVER_POLL_SECONDS=1
+    export GPU_PCI_DEVICES=/home/core/pci
 }
 
 prepare_app() {
@@ -255,22 +255,18 @@ prepare_app() {
     printf 'primary-id\n' > "$CORE/container-id"
 }
 
-@test "an attached GPU whose driver loads late is waited for" {
+@test "an attached GPU with a working driver is used" {
     prepare_app
     attach_nvidia_gpu
-    export GPU_DRIVER_WAIT_SECONDS=30
-    # The driver appears while the parser is polling.
-    ( sleep 3; touch "$CORE/gpu" ) &
+    touch "$CORE/gpu"
     parse
-    wait
     AIRLOCKED=false check_settings 1 67108864 7516192768
     [ "$(sed -n 1p "$CORE/container-state")" = 'gpu=0' ]
 }
 
-@test "an attached GPU whose driver never loads fails without touching the app" {
+@test "an attached GPU whose driver does not work fails without touching the app" {
     prepare_app
     attach_nvidia_gpu
-    export GPU_DRIVER_WAIT_SECONDS=2
     printf '%s\n' 'gpu=0' 'shm-size=64m' 'mem-limit=7168m' > "$CORE/container-state"
     run parse
     [ "$status" -ne 0 ]
@@ -280,14 +276,12 @@ prepare_app() {
     grep -q 'driver did not load' "$CORE/published.json"
 }
 
-@test "a VM with no NVIDIA hardware does not wait for a driver" {
+@test "a VM with no NVIDIA hardware is treated as having no GPU" {
     prepare_app
     mkdir -p "$CORE/pci/0000:00:03.0"
     printf '0x1af4\n' > "$CORE/pci/0000:00:03.0/vendor"
     printf '0x020000\n' > "$CORE/pci/0000:00:03.0/class"
-    export GPU_PCI_DEVICES=/home/core/pci GPU_DRIVER_WAIT_SECONDS=600
-    SECONDS=0
+    export GPU_PCI_DEVICES=/home/core/pci
     parse
-    [ "$SECONDS" -lt 60 ]
     AIRLOCKED=false check_settings 0 67108864 7516192768
 }

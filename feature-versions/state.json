@@ -36,22 +36,22 @@
   },
   "us-west2-docker.pkg.dev/shared-pub-buckets-94mvrf/workbench-artifacts/app-wondershaper": {
     "tag": "latest",
-    "installed": "sha256:8efbb49cd442f955e2271ddf9093f0dba6f05326533c36b49a141fe271cf9643",
+    "installed": "sha256:7b20de3adc99c1d3187ad488dc34cf3a2a082e2dcd6f37b5c205b3f48a46059a",
     "filter": "src\\/.*\\/docker-compose.yaml"
   },
   "us-west2-docker.pkg.dev/shared-pub-buckets-94mvrf/workbench-artifacts/app-jupyter-extension-builder": {
     "tag": "latest",
-    "installed": "sha256:efb4cc2529a6d8a0cf6700477e1eaf1982054b9ef5f72fecd2e482b6d30af2a7",
+    "installed": "sha256:3c45790647c670e48cb1aef870a08b849b92bb0d663b66e8528c0141a1f258c2",
     "filter": "src\\/.*\\/Dockerfile"
   },
   "us-west2-docker.pkg.dev/shared-pub-buckets-94mvrf/workbench-artifacts/app-aou-jupyter": {
     "tag": "latest",
-    "installed": "sha256:f1f968bbfc953205edb95df176399fe2f3919e393c27ee96d9e486ec297211e5",
+    "installed": "sha256:65a88ba488aa48af0660df75cce698ef3c492dcf1cf71e5dfb7dc5d375436b8f",
     "filter": "src\\/.*\\/Dockerfile"
   },
   "us-west2-docker.pkg.dev/shared-pub-buckets-94mvrf/workbench-artifacts/app-workbench-jupyter": {
     "tag": "latest",
-    "installed": "sha256:fb3989dad411e48afa276d47153a81195a5373195ad58f84452070a854cc922d",
+    "installed": "sha256:9ec15a3039b8630b4e26b0cc175f2535a6f57f867a8558a2925fd92654e18530",
     "filter": "src\\/.*\\/Dockerfile"
   },
   "ghcr.io/rocker-org/devcontainer/tidyverse": {
@@ -61,12 +61,12 @@
   },
   "lscr.io/linuxserver/code-server": {
     "tag": "latest",
-    "installed": "sha256:e4769159909a5e16b886cd9a04dbc31022adc69d87fe487a290b176403e657ab",
+    "installed": "sha256:01c2514e5e1c6f2d63ed1fd98b2f34ca35e29345e95eebaf96b78721e18b3dc4",
     "filter": "src\\/.*\\/(docker-compose\\.yaml|Dockerfile)"
   },
   "golang": {
     "tag": "1.26-alpine",
-    "installed": "sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab",
+    "installed": "sha256:d8fb4fff81351d1107e8cf6e1e542e556dcb78bb55e70631c65813e4a4e685dd",
     "filter": "src\\/.*\\/Dockerfile"
   },
   "node": {
@@ -96,7 +96,7 @@
   },
   "mikefarah/yq": {
     "tag": "4",
-    "installed": "sha256:7834187596ad56fd5a81436114e0b0b9dd54c91bb43946d1f7145b2be5f9c3d2",
+    "installed": "sha256:fa87b3ad7c976c0bed64906caf15d7038da29b47d70259a613aa7694de6dc71b",
     "filter": "startupscript\\/butane\\/050-parse-devcontainer\\.sh"
   },
   "gcr.io/go-containerregistry/crane": {

@@ -22,38 +22,21 @@ find_proxy_container() {
     printf '%s\n' "${id:-${app}}"
 }
 
-# Private apps retain their published host port. Shared apps route directly to
-# app-network so the agent can select an unpublished port in the same container.
+# The agent's backend: the target container's own address and main port, not the
+# port Docker publishes on the host. The agent can then reach other ports in that
+# container. The main port is the first TCP port published on all interfaces.
 proxy_target_address() {
-    local container scope="${2:-}" host="${3:-localhost}"
+    local container
     container=$(docker inspect "$1") || return
-    case "${scope}" in
-        "")
-            local port
-            port=$(jq -er '[.[0].NetworkSettings.Ports | to_entries[]? |
-                .value[]? | select(.HostIp == "0.0.0.0" or .HostIp == "::") |
-                .HostPort][0] // error("Proxy target port is empty")' <<< "${container}") || return
-            printf '%s:%s\n' "${host}" "${port}"
-            return
-            ;;
-        READER) ;;
-        *) echo "Error: invalid shared-app access scope: ${scope}" >&2; return 1 ;;
-    esac
     jq -er '
         .[0].NetworkSettings as $settings |
-        ([$settings.Ports | to_entries[]? |
-            select(.key | endswith("/tcp")) | . as $port |
-            .value[]? | select(.HostIp == "0.0.0.0" or .HostIp == "::") |
-            ($port.key | split("/")[0])] | unique) as $ports |
-        (if ($ports | length) != 1 then
-            error("Shared-app proxy target requires exactly one published TCP main port")
-        else $ports[0] end) as $port |
-        $settings.Networks["app-network"] as $network |
-        [$network.IPAddress, $network.GlobalIPv6Address |
-            select(. != null and . != "")][0] as $address |
-        if $address == null then
-            error("Shared-app proxy target requires an app-network address")
-        elif ($address | contains(":")) then "[\($address)]:\($port)"
+        [$settings.Ports | to_entries[]? |
+            select(.key | endswith("/tcp")) |
+            select(any(.value[]?; .HostIp == "0.0.0.0" or .HostIp == "::")) |
+            .key | split("/")[0]][0] as $port |
+        $settings.Networks["app-network"].IPAddress as $address |
+        if $port == null then error("Proxy target has no published TCP port")
+        elif ($address // "") == "" then error("Proxy target has no app-network address")
         else "\($address):\($port)" end' <<< "${container}"
 }
 

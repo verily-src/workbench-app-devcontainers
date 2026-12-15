@@ -22,44 +22,24 @@ source "$(dirname "${BASH_SOURCE[0]}")/container-utils.sh"
 # Fail before starting the proxy so incomplete airlock provisioning is retried.
 validate_airlock_snapshot
 PROXY_CONTAINER=$(find_proxy_container)
-# Missing sharing scope preserves private-app routing. Metadata failures must not
-# silently switch a share-enabled VM back to a host address.
-# shellcheck source=/dev/null
-source /home/core/metadata-utils.sh
-# shellcheck source=/dev/null
-source /home/core/agent.env
-SHARED_APP_ACCESS_SCOPE=""
-if [[ "${COMPUTE_PLATFORM^^}" == "GCP" ]]; then
-    SHARED_APP_ACCESS_SCOPE="$(get_metadata_value_checked "wb-shared-app-access-scope" "")"
-fi
-readonly SHARED_APP_ACCESS_SCOPE
-case "${SHARED_APP_ACCESS_SCOPE}" in
-    READER)
-        # Sidecars are allowed, but both owner and shared routes use this container.
-        TARGET_CONTAINER_NAME=$(docker inspect --format '{{.Name}}' "${PROXY_CONTAINER}")
-        if [[ "${TARGET_CONTAINER_NAME}" != /application-server ]]; then
-            echo 'Error: Shared apps require owner and shared services in application-server. Separate proxy frontend containers are unsupported.' >&2
-            exit 1
-        fi
-        PROXY_CONTAINER=application-server
-        ;;
-    "") ;;
-    *) echo "Error: invalid shared-app access scope: ${SHARED_APP_ACCESS_SCOPE}" >&2; exit 1 ;;
-esac
-# Private apps may start an existing frontend before reading its published port.
+# Start an existing frontend without recreating it, before reading its address.
 if [[ "${PROXY_CONTAINER}" != application-server ]]; then
     docker start "${PROXY_CONTAINER}"
 fi
-TARGET="$(proxy_target_address "${PROXY_CONTAINER}" "${SHARED_APP_ACCESS_SCOPE}" "${HOSTNAME}")"
+TARGET="$(proxy_target_address "${PROXY_CONTAINER}")"
 readonly TARGET
 
 echo "Proxy agent target is ${TARGET}"
 
+# shellcheck source=/dev/null
+source /home/core/agent.env
 OPTIONS=()
 if [[ "${COMPUTE_PLATFORM^^}" == "GCP" ]]; then
     OPTIONS+=("--backend=${BACKEND}")
 fi
 
+#shellcheck source=/dev/null
+source /home/core/metadata-utils.sh
 TERRA_SERVER="$(get_metadata_value "terra-cli-server" "")"
 readonly TERRA_SERVER
 if [[ "${TERRA_SERVER}" == "dev-stable" ]]; then

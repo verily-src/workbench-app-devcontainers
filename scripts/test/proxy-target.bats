@@ -7,57 +7,36 @@ setup() {
     docker() { printf '%s\n' "${INSPECT}"; }
 }
 
-@test "proxy target uses the container port rather than the published host port" {
+@test "proxy target uses the container address and port, not the published host port" {
     INSPECT='[{"NetworkSettings":{"Ports":{"8080/tcp":[{"HostIp":"0.0.0.0","HostPort":"49152"}]},"Networks":{"app-network":{"IPAddress":"172.18.0.2"}}}}]'
-    [ "$(proxy_target_address application-server READER)" = '172.18.0.2:8080' ]
+    [ "$(proxy_target_address application-server)" = '172.18.0.2:8080' ]
 }
 
-@test "proxy target supports IPv6 and ignores unpublished dashboard ports" {
-    INSPECT='[{"NetworkSettings":{"Ports":{"7860/tcp":null,"8080/tcp":[{"HostIp":"::","HostPort":"49152"}]},"Networks":{"app-network":{"IPAddress":"","GlobalIPv6Address":"fd00::2"}}}}]'
-    [ "$(proxy_target_address application-server READER)" = '[fd00::2]:8080' ]
+@test "proxy target skips unpublished, loopback-only and UDP ports" {
+    INSPECT='[{"NetworkSettings":{"Ports":{"53/udp":[{"HostIp":"0.0.0.0","HostPort":"53"}],"7860/tcp":null,"8000/tcp":[{"HostIp":"127.0.0.1","HostPort":"8000"}],"8080/tcp":[{"HostIp":"::","HostPort":"49152"}]},"Networks":{"app-network":{"IPAddress":"172.18.0.2"}}}}]'
+    [ "$(proxy_target_address application-server)" = '172.18.0.2:8080' ]
 }
 
-@test "proxy target refuses a missing address or missing published main port" {
-    INSPECT='[{"NetworkSettings":{"Ports":{"8080/tcp":[{"HostIp":"0.0.0.0","HostPort":"49152"}]},"Networks":{}}}]'
-    run proxy_target_address application-server READER
-    [ "${status}" -ne 0 ]
-    INSPECT='[{"NetworkSettings":{"Ports":{"8080/tcp":null},"Networks":{"app-network":{"IPAddress":"172.18.0.2"}}}}]'
-    run proxy_target_address application-server READER
-    [ "${status}" -ne 0 ]
-}
-
-@test "proxy target propagates Docker inspection failure" {
-    docker() { return 1; }
-    run proxy_target_address application-server READER
-    [ "${status}" -ne 0 ]
-}
-
-@test "private apps retain the published host port without a container address" {
-    INSPECT='[{"NetworkSettings":{"Ports":{"8080/tcp":[{"HostIp":"0.0.0.0","HostPort":"49152"}]},"Networks":{}}}]'
-    [ "$(proxy_target_address application-server '' localhost)" = 'localhost:49152' ]
-    [ "$(proxy_target_address application-server '' custom-host)" = 'custom-host:49152' ]
-}
-
-@test "shared apps reject multiple published ports rather than guessing the main port" {
+@test "proxy target takes the first of several published ports" {
     INSPECT='[{"NetworkSettings":{"Ports":{"7860/tcp":[{"HostIp":"0.0.0.0","HostPort":"49153"}],"8080/tcp":[{"HostIp":"0.0.0.0","HostPort":"49152"}]},"Networks":{"app-network":{"IPAddress":"172.18.0.2"}}}}]'
-    run proxy_target_address application-server READER
-    [ "${status}" -ne 0 ]
-    [[ "${output}" == *'exactly one published TCP main port'* ]]
+    [ "$(proxy_target_address application-server)" = '172.18.0.2:7860' ]
 }
 
-@test "shared apps select app-network even when another network comes first" {
-    INSPECT='[{"NetworkSettings":{"Ports":{"8080/tcp":[{"HostIp":"0.0.0.0","HostPort":"49152"}]},"Networks":{"other":{"IPAddress":"172.19.0.2"},"app-network":{"IPAddress":"172.18.0.2"}}}}]'
-    [ "$(proxy_target_address application-server READER)" = '172.18.0.2:8080' ]
-    INSPECT='[{"NetworkSettings":{"Ports":{"8080/tcp":[{"HostIp":"0.0.0.0","HostPort":"49152"}]},"Networks":{"other":{"IPAddress":"172.19.0.2"}}}}]'
-    run proxy_target_address application-server READER
+@test "proxy target uses app-network only, whatever else is attached" {
+    INSPECT='[{"NetworkSettings":{"Ports":{"8080/tcp":[{"HostIp":"0.0.0.0","HostPort":"49152"}]},"Networks":{"a-first":{"IPAddress":"172.19.0.2"},"app-network":{"IPAddress":"172.18.0.2"}}}}]'
+    [ "$(proxy_target_address application-server)" = '172.18.0.2:8080' ]
+    INSPECT='[{"NetworkSettings":{"Ports":{"8080/tcp":[{"HostIp":"0.0.0.0","HostPort":"49152"}]},"Networks":{"a-first":{"IPAddress":"172.19.0.2"}}}}]'
+    run proxy_target_address application-server
     [ "${status}" -ne 0 ]
+    [[ "${output}" == *'no app-network address'* ]]
 }
 
-@test "unsupported sharing scopes do not fall back to private routing" {
-    INSPECT='[]'
-    for scope in WRITER invalid; do
-        run proxy_target_address application-server "${scope}"
-        [ "${status}" -ne 0 ]
-        [[ "${output}" == *'invalid shared-app access scope'* ]]
-    done
+@test "proxy target refuses a missing published port or inspect failure" {
+    INSPECT='[{"NetworkSettings":{"Ports":{"8080/tcp":null},"Networks":{"app-network":{"IPAddress":"172.18.0.2"}}}}]'
+    run proxy_target_address application-server
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *'no published TCP port'* ]]
+    docker() { return 1; }
+    run proxy_target_address application-server
+    [ "${status}" -ne 0 ]
 }

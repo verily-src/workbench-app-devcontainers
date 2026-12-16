@@ -630,13 +630,16 @@ class AppTests(unittest.TestCase):
     def setUp(self):
         self.compose = yaml.safe_load((APP / "docker-compose.yaml").read_text())
 
-    def test_the_sandbox_reaches_the_server_on_a_published_loopback_port(self):
-        self.assertIn("127.0.0.1:9244:9244", self.compose["services"]["app"]["ports"])
+    def test_the_research_assistant_app_does_not_wire_the_server(self):
+        # The feature stays in the repo; the app dropped it for its v0.0.1 beta (BENCH-11291).
+        self.assertNotIn("127.0.0.1:9244:9244", self.compose["services"]["app"]["ports"])
         for service in ("app", "sandbox-broker"):
             servers = self.compose["services"][service]["environment"]["AGENT_MCP_SERVERS"].split()
-            self.assertIn(f"forecast={URL}", servers, service)
-        feature = json.loads((APP / ".devcontainer.json").read_text())["features"]["./.devcontainer/features/kumo-forecast"]
-        self.assertEqual(feature, {"username": "abc", "userHomeDir": "/config", "bindAddress": "0.0.0.0"})
+            self.assertNotIn(f"forecast={URL}", servers, service)
+        features = json.loads((APP / ".devcontainer.json").read_text())["features"]
+        self.assertNotIn("./.devcontainer/features/kumo-forecast", features)
+        self.assertNotIn("kumo-forecast", (APP / "broker" / "Dockerfile").read_text())
+        self.assertNotIn("/opt/kumo-forecast/start-server.sh", (APP / "start-services.sh").read_text())
 
     def test_the_app_names_no_dataset_or_outcome_for_the_forecast_server(self):
         env = self.compose["services"]["app"]["environment"]
@@ -644,16 +647,6 @@ class AppTests(unittest.TestCase):
         start = (APP / "start-services.sh").read_text()
         self.assertNotIn("KUMO_FORECAST_DATASET", start)
         self.assertNotIn("--warm", (FEATURE / "serve.py").read_text())
-
-    def test_the_broker_image_carries_the_catalog_and_not_the_model(self):
-        dockerfile = (APP / "broker" / "Dockerfile").read_text()
-        self.assertIn("COPY .devcontainer/features/kumo-forecast/sandbox ", dockerfile)
-        self.assertIn("ROLE=broker bash /tmp/features/kumo-forecast/install.sh", dockerfile)
-        self.assertNotIn("kumo-forecast/kumo_forecast", dockerfile)
-
-    def test_the_app_starts_the_server_after_the_designer(self):
-        start = (APP / "start-services.sh").read_text()
-        self.assertLess(start.index("/opt/cohort-designer/start-server.sh"), start.index("/opt/kumo-forecast/start-server.sh"))
 
     def test_install_keeps_the_model_out_of_the_users_home_and_runs_offline(self):
         install = (FEATURE / "install.sh").read_text()

@@ -286,16 +286,16 @@ class AccessWiringTests(unittest.TestCase):
         start = (APP / "start-services.sh").read_text()
         fn = start[start.index("reconnect_tools() {"):start.index("\n}\n", start.index("reconnect_tools() {")) + 3]
         tmp = Path(tempfile.mkdtemp())
-        # A fake curl: forecast stays failed until its third connect, wb is connected throughout.
+        # A fake curl: cohort stays failed until its third connect, wb is connected throughout.
         (tmp / "curl").write_text(
             "#!/bin/bash\n"
             f"state={tmp}/connects\n"
             'url="${@: -1}"\n'
             'n=$(cat "$state" 2>/dev/null || echo 0)\n'
             'case "$url" in\n'
-            '  */mcp/forecast/connect) echo $((n + 1)) > "$state" ;;\n'
-            '  */mcp) if (( n >= 3 )); then echo \'{"wb":{"status":"connected"},"forecast":{"status":"connected"}}\';\n'
-            '         else echo \'{"wb":{"status":"connected"},"forecast":{"status":"failed"}}\'; fi ;;\n'
+            '  */mcp/cohort/connect) echo $((n + 1)) > "$state" ;;\n'
+            '  */mcp) if (( n >= 3 )); then echo \'{"wb":{"status":"connected"},"cohort":{"status":"connected"}}\';\n'
+            '         else echo \'{"wb":{"status":"connected"},"cohort":{"status":"failed"}}\'; fi ;;\n'
             'esac\n')
         (tmp / "curl").chmod(0o755)
         script = tmp / "run.sh"
@@ -304,7 +304,7 @@ class AccessWiringTests(unittest.TestCase):
         result = subprocess.run(["bash", str(script)], capture_output=True, text=True, env=env, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((tmp / "connects").read_text().strip(), "3", "retried until it connected, then stopped")
-        self.assertIn("Reconnected the forecast tools", result.stdout)
+        self.assertIn("Reconnected the cohort tools", result.stdout)
         self.assertNotIn("wb", result.stdout + result.stderr, "a connected server is left alone")
 
     def test_agent_sandbox_refuses_a_person_the_state_does_not_admit(self):

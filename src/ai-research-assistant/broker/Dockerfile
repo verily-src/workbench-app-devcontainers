@@ -14,14 +14,10 @@ COPY .devcontainer/features/opencode-harness /tmp/features/opencode-harness
 # runs in the app.
 COPY .devcontainer/features/cohort-designer/install.sh /tmp/features/cohort-designer/install.sh
 COPY .devcontainer/features/cohort-designer/sandbox /tmp/features/cohort-designer/sandbox
-# The same for the Kumo forecast server: its catalog, not the model.
-COPY .devcontainer/features/kumo-forecast/install.sh /tmp/features/kumo-forecast/install.sh
-COPY .devcontainer/features/kumo-forecast/sandbox /tmp/features/kumo-forecast/sandbox
 RUN bash /tmp/features/ai-policy/install.sh \
     && USERNAME=abc USERHOMEDIR=/config ROLE=broker bash /tmp/features/agent-sandbox/install.sh \
     && USERNAME=abc USERHOMEDIR=/config INSTALLLAUNCHER=false bash /tmp/features/opencode-harness/install.sh \
     && ROLE=broker bash /tmp/features/cohort-designer/install.sh \
-    && ROLE=broker bash /tmp/features/kumo-forecast/install.sh \
     && rm -rf /tmp/features
 
 ENV OPENSHELL_TELEMETRY_ENABLED=false NO_COLOR=1

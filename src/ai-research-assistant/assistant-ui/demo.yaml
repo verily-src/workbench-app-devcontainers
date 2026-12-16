@@ -25,12 +25,6 @@ next_steps:
     hint: Freeze it for analysis
     prompt: >
       Lock the cohort as it stands now.
-  - label: Forecast with Kumo
-    feature: kumo_forecast
-    hint: Who is at risk next
-    prompt: >
-      Use Kumo to forecast an outcome for this cohort. Ask me which outcome and as of when, and
-      tell me what the people at highest risk have in common.
   - label: Run a workflow on this cohort
     feature: workflow_runs
     hint: A registered workflow

@@ -33,8 +33,8 @@ browser ──▶ Caddy :8080 ──▶ assistant-ui :9002 (server.py)
 ## What the page shows
 
 - **Chips to start**: one per starter in `demo.yaml`. Picking one opens a session and sends its prompt.
-- **Chips for what comes next**, above the text box once the assistant has answered: the Kumo
-  forecast, running a registered workflow, and actions the sandbox refuses.
+- **Chips for what comes next**, above the text box once the assistant has answered:
+  locking the cohort, running a registered workflow, and actions the sandbox refuses.
 - **Tool calls** as cards: the server, the tool, how long it took; open one for what was sent
   and returned. Repeated `wait_for_reply` calls on a working designer fold into one card. A
   reply holding a `funnel` is drawn as bars.
@@ -133,8 +133,8 @@ refuses a fetch to any other host even if the sanitizer missed one.
 - **A refused action** shows as a failed tool card, marked "blocked" when the error says
   denied, blocked, forbidden or policy. The sandbox's log of allowed and denied connections is
   not shown.
-- **The Kumo and Parabricks chips** only send their prompts; they do something only when the agent
-  has those tools.
+- **The Parabricks chip** only sends its prompt; it does something only when the agent
+  has that workflow.
 - **The designer's artifacts** are shown only as far as tool replies carry them (the funnel).
   The designer's session files are not read.
 - **The tools of each MCP server** are not listed, only the ones used: OpenCode's API does not

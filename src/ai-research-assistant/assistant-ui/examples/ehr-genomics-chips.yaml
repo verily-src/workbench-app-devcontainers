@@ -28,11 +28,6 @@ next_steps:
     hint: Freeze it for analysis
     prompt: >
       Lock the cohort as it stands now.
-  - label: Forecast with Kumo
-    hint: Who is at risk next
-    prompt: >
-      Use Kumo to forecast which people outside this cohort are likely to reach CKD stage 3 in
-      the next 12 months, and tell me what they have in common.
   - label: Process genomes with Parabricks
     hint: Sequence analysis on GPUs
     prompt: >

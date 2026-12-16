@@ -22,9 +22,11 @@ find_proxy_container() {
     printf '%s\n' "${id:-${app}}"
 }
 
-# The agent's backend: the target container's own address and main port, not the
-# port Docker publishes on the host. The agent can then reach other ports in that
-# container. The main port is the first TCP port published on all interfaces.
+# The agent's backend: the target container's name and main port on app-network,
+# not the port Docker publishes on the host. Docker resolves the name on every
+# connection, so the agent finds the container again after it restarts, and can
+# reach other ports in it. The main port is the first TCP port published on all
+# interfaces.
 proxy_target_address() {
     local container
     container=$(docker inspect "$1") || return
@@ -34,10 +36,10 @@ proxy_target_address() {
             select(.key | endswith("/tcp")) |
             select(any(.value[]?; .HostIp == "0.0.0.0" or .HostIp == "::")) |
             .key | split("/")[0]][0] as $port |
-        $settings.Networks["app-network"].IPAddress as $address |
         if $port == null then error("Proxy target has no published TCP port")
-        elif ($address // "") == "" then error("Proxy target has no app-network address")
-        else "\($address):\($port)" end' <<< "${container}"
+        elif ($settings.Networks // {} | has("app-network") | not) then
+            error("Proxy target is not on app-network")
+        else "\(.[0].Name | ltrimstr("/")):\($port)" end' <<< "${container}"
 }
 
 validate_airlock_snapshot() {

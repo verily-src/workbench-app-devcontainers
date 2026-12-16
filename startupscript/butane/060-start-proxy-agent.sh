@@ -22,7 +22,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/container-utils.sh"
 # Fail before starting the proxy so incomplete airlock provisioning is retried.
 validate_airlock_snapshot
 PROXY_CONTAINER=$(find_proxy_container)
-# Start an existing frontend without recreating it, before reading its address.
+# Start an existing frontend without recreating it, before reading its main port.
 if [[ "${PROXY_CONTAINER}" != application-server ]]; then
     docker start "${PROXY_CONTAINER}"
 fi
@@ -75,7 +75,7 @@ docker run \
   --log-opt max-file=3 \
   --name "proxy-agent" \
   --restart=unless-stopped \
-  --net=host "${PROXY_IMAGE}" \
+  --network=app-network "${PROXY_IMAGE}" \
   --proxy="${PROXY}" \
   --host="${TARGET}" \
   --compute-platform="${COMPUTE_PLATFORM^^}" \

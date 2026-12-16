@@ -67,7 +67,9 @@ class ChipsFileTests(unittest.TestCase):
             self.assertNotIn(word, prompts, word)
         about = " ".join(chips["about"])
         self.assertNotIn("not sent to an outside AI service", about)
-        self.assertIn("Vertex AI", about)
+        for words in ("runs on this app's GPUs", "alpha users can get a model on Vertex AI",
+                      "Inside a data perimeter, the model always runs on this app's GPUs"):
+            self.assertIn(words, about)
 
     def test_a_chip_without_a_prompt_is_refused(self):
         with tempfile.NamedTemporaryFile("w", suffix=".yaml") as handle:

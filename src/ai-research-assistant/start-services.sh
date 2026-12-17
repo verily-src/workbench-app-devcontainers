@@ -150,13 +150,6 @@ start_assistant() {
     echo "The cohort designer is not running; see ${USER_HOME_DIR}/.cohort-designer/server.log, then run /opt/cohort-designer/start-server.sh." >&2
   fi
 
-  # The Kumo forecast server, which reads the designer's locked cohorts. Best effort, as above.
-  if feature_on kumo_forecast && ! sudo -H -u "${USER_NAME}" \
-      --preserve-env=KUMO_FORECAST_GPU_GB,KUMO_FORECAST_CONTEXT,KUMO_FORECAST_ESTIMATORS,KUMO_FORECAST_MAX_ROWS,KUMO_FORECAST_BILLING_PROJECT,KUMO_FORECAST_SMALL_CELL \
-      /opt/kumo-forecast/start-server.sh; then
-    echo "The Kumo forecast server is not running; see ${USER_HOME_DIR}/.kumo-forecast/server.log, then run /opt/kumo-forecast/start-server.sh." >&2
-  fi
-
   # Create the sandbox and forward its web UI now, so opening the app does not wait on a first
   # `opencode`. Best effort: any later agent-sandbox command re-establishes the forward.
   if ! sudo -H -u "${USER_NAME}" --preserve-env=APP_USER_HOME,AGENT_BROKER,AGENT_MODEL_COMMAND,VERTEX_MODEL,VLLM_MODEL \
@@ -168,7 +161,7 @@ start_assistant() {
 }
 
 # OpenCode in the sandbox connects to the MCP servers once, when it starts, and does not retry. On a
-# restart the sandbox can come back before the servers above are up (Kumo takes minutes to load),
+# restart the sandbox can come back before the servers above are up,
 # and their tools stay off. Once OpenCode answers (up to 3 min), reconnect each server it marks
 # failed, and keep trying those that still fail every 30 s, up to 10 attempts (about 4.5 min plus
 # the time each attempt takes). Best effort.

@@ -28,8 +28,6 @@ services:
       - "127.0.0.1:9242:9242"
       # The cohort designer's MCP server, for the sandbox, the same way. Loopback only.
       - "127.0.0.1:9243:9243"
-      # The Kumo forecast MCP server, for the sandbox, the same way. Loopback only.
-      - "127.0.0.1:9244:9244"
     environment:
       USER: "abc"
       DEFAULT_WORKSPACE: "/config"
@@ -63,7 +61,7 @@ services:
       # The broker below gets the same two values.
       AGENT_MODEL_URL: "http://host.openshell.internal:8000/v1"
       AGENT_MCP_URL: "http://host.openshell.internal:9242"
-      AGENT_MCP_SERVERS: "cohort=http://host.openshell.internal:9243/mcp forecast=http://host.openshell.internal:9244/mcp"
+      AGENT_MCP_SERVERS: "cohort=http://host.openshell.internal:9243/mcp"
       # Optional: a project.dataset (comma-separated for several) that narrows what the cohort
       # designer reads. It must be a workspace resource, or the designer does not start. Empty
       # reads every dataset the workspace lists.
@@ -189,7 +187,7 @@ services:
       AGENT_MODEL_URL: "http://host.openshell.internal:8000/v1"
       AGENT_CONTEXT_LENGTH: "262144"
       AGENT_MCP_URL: "http://host.openshell.internal:9242"
-      AGENT_MCP_SERVERS: "cohort=http://host.openshell.internal:9243/mcp forecast=http://host.openshell.internal:9244/mcp"
+      AGENT_MCP_SERVERS: "cohort=http://host.openshell.internal:9243/mcp"
       # No sandbox for a person the app does not admit; features off for them stay out of it.
       AGENT_ACCESS_STATE: "/config/.ara/access.json"
     networks:

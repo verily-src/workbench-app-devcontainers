@@ -80,7 +80,7 @@ The shipped `ai-policy.yaml` allows the `core` and `workflows` groups of the Wor
 
 The Workbench server's own tools can be asked about too: `tool-groups.yaml`'s `ask:` list names
 the tools (workflow create, run and cancel) the harness asks the person about before each call.
-The `cohort-designer` and `kumo-forecast` features each install one such server today.
+The `cohort-designer` feature installs one such server today. The `kumo-forecast` feature installs another, which the Research Assistant app does not use.
 
 ## Harness
 

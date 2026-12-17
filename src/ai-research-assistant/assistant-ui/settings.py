@@ -9,7 +9,7 @@ from pathlib import Path
 import yaml
 
 HERE = Path(__file__).resolve().parent
-DEMO_FILE = Path(os.environ.get("ASSISTANT_DEMO", HERE / "demo.yaml"))
+CHIPS_FILE = Path(os.environ.get("ASSISTANT_CHIPS", HERE / "chips.yaml"))
 INPUT_MODES = ("free", "chips")
 OPEN = "open"  # ASSISTANT_ACCESS=open turns the access gate off; the app sets a file path.
 
@@ -58,20 +58,20 @@ def body_refusal(method, path, body):
     return None
 
 
-def load_demo(path=None):
+def load_chips(path=None):
     """The chips file, checked: a list of starters and of next steps, each a label and a prompt."""
-    path = Path(path or DEMO_FILE)
+    path = Path(path or CHIPS_FILE)
     data = yaml.safe_load(path.read_text()) or {}
-    demo = {}
+    loaded = {}
     for group in ("starters", "next_steps"):
         chips = data.get(group) or []
         for chip in chips:
             if not isinstance(chip, dict) or not chip.get("label") or not chip.get("prompt"):
                 raise ValueError(f"{path}: every chip in {group} needs a label and a prompt")
-        demo[group] = [{"label": str(c["label"]), "prompt": str(c["prompt"]).strip(),
-                        "hint": str(c.get("hint", "")), "feature": str(c.get("feature", ""))} for c in chips]
-    demo["about"] = [str(line) for line in data.get("about") or []]
-    return demo
+        loaded[group] = [{"label": str(c["label"]), "prompt": str(c["prompt"]).strip(),
+                          "hint": str(c.get("hint", "")), "feature": str(c.get("feature", ""))} for c in chips]
+    loaded["about"] = [str(line) for line in data.get("about") or []]
+    return loaded
 
 
 def access_view(path):
@@ -111,14 +111,14 @@ def page_config(env=None):
     mode = env.get("ASSISTANT_INPUT", "free")
     if mode not in INPUT_MODES:
         raise ValueError(f"ASSISTANT_INPUT is {mode!r}; expected one of {INPUT_MODES}")
-    demo = load_demo(env.get("ASSISTANT_DEMO"))
+    chips = load_chips(env.get("ASSISTANT_CHIPS"))
     access = access_view(env.get("ASSISTANT_ACCESS"))
     on = access.pop("features")
     if on is not None:
         for group in ("starters", "next_steps"):
-            demo[group] = [c for c in demo[group] if not c["feature"] or on.get(c["feature"])]
+            chips[group] = [c for c in chips[group] if not c["feature"] or on.get(c["feature"])]
     return {"title": env.get("ASSISTANT_TITLE", "Research Assistant"),
-            "input": mode, "access": access, **demo}
+            "input": mode, "access": access, **chips}
 
 
 def sse_events(lines):

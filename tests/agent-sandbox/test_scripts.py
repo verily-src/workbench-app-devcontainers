@@ -20,6 +20,22 @@ class InstructionsTests(unittest.TestCase):
             self.assertIn(tool, section, tool)
         self.assertLessEqual(len(section.strip().splitlines()), 14)
 
+    def test_the_agent_is_told_to_refuse_synthetic_data(self):
+        """DUCC: fake patients paired with real ones, such as to fill out a small cohort."""
+        text = (SANDBOX / "sandbox" / "instructions.md").read_text()
+        section = text.split("## Data use rules", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("Never make up data about people", section)
+        self.assertIn("code that generates such data", section)
+        self.assertIn("Never mix made-up data about people with the workspace's data", section)
+        self.assertIn("SMOTE", section)
+        # Normal analysis stays allowed, so the rule does not block it.
+        for allowed in ("values you compute from real data", "missing-value imputation",
+                        "power analysis", "unit tests for code"):
+            self.assertIn(allowed, section)
+        # "The workspace" is the Workbench workspace, not the agent's working directory.
+        self.assertIn("Your working directory is `/sandbox/work`", text)
+        self.assertIn("refuse", section)
+
     def test_the_agent_is_told_to_reach_mcp_servers_only_through_its_tools(self):
         """OpenShell lets every program OpenCode runs reach the MCP servers (an ancestor authorizes a
         connection); an agent whose cohort tools failed wrote its own client for the designer."""

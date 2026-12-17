@@ -11,8 +11,9 @@ read-only tools, writes a cohort definition, compiles it to SQL and counts it. A
 sandbox: OpenCode ──MCP, 8 tools, by name──▶ host.openshell.internal:9243/mcp
                                                │
 application-server:  cohort designer (cohort-designer serve, as the user)
-                       ├─ model: vLLM on 127.0.0.1:8000, the same Nemotron OpenCode runs on,
-                       │         or Gemini on Vertex AI (COHORT_DESIGNER_PROVIDER=gemini)
+                       ├─ model: 127.0.0.1:8000, the Vertex AI proxy for the workspace's
+                       │         Nemotron endpoint, or Gemini on Vertex AI
+                       │         (COHORT_DESIGNER_PROVIDER=gemini)
                        ├─ BigQuery: the user's credentials, only the workspace's datasets
                        └─ state: ~/.cohort-designer/{sessions,logs,config.yaml,server.log}
 ```

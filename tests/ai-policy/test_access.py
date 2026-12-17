@@ -27,7 +27,6 @@ FEATURE_SET = {
     "kumo_forecast": {"tier": "alpha", "servers": ["forecast"], "tool_groups": []},
     "vertex_model": {"tier": "alpha", "servers": [], "tool_groups": []},
 }
-H100 = "NVIDIA H100 80GB HBM3, 81559"
 
 
 def groups(*names, roles=("MEMBER",), org="verily"):
@@ -43,7 +42,7 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(set(found["groups"]), {"alpha", "beta"})
         features = access.read_features(access.load_yaml(CONFIG / "features.yaml"), servers, list(tool_groups))
         self.assertEqual({n: f["tier"] for n, f in features.items()},
-                         {"cohort_designer": "beta", "workflow_runs": "beta", "vertex_model": "alpha"})
+                         {"cohort_designer": "beta", "workflow_runs": "beta", "vertex_model": "beta"})
 
     def test_the_environment_does_not_change_the_groups(self):
         import os
@@ -273,25 +272,25 @@ class ResolveTests(unittest.TestCase):
         self.assertEqual(state["tier"], "beta")
         self.assertEqual(state["off"], {"servers": [], "tool_groups": []})
         self.assertTrue(state["features"]["cohort_designer"] and state["features"]["workflow_runs"])
-        self.assertFalse(state["features"]["vertex_model"])
+        self.assertTrue(state["features"]["vertex_model"], "Vertex AI is the app's only model")
 
-    def test_inside_a_perimeter_gemini_is_off_even_for_alpha(self):
+    def test_inside_a_perimeter_vertex_ai_stays_on(self):
         FakeWorkspaceApi.policies = PERIMETER
         result, state = self.resolve(self.answering("a-group"))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((state["tier"], state["perimeter"]), ("alpha", "a-perimeter"))
-        self.assertFalse(state["features"]["vertex_model"])
+        self.assertTrue(state["features"]["vertex_model"], "All of Us allows Vertex AI inside its perimeter")
         self.assertTrue(state["features"]["cohort_designer"] and state["features"]["workflow_runs"])
 
-    def test_when_the_perimeter_cannot_be_told_gemini_is_off(self):
+    def test_when_the_perimeter_cannot_be_told_vertex_ai_stays_on(self):
         FakeWorkspaceApi.policies = None
         result, state = self.resolve(self.answering("a-group"))
         self.assertEqual((result.returncode, state["tier"], state["perimeter"]), (0, "alpha", None))
         self.assertIn("could not read the workspace's policies", state["perimeter_error"])
-        self.assertFalse(state["features"]["vertex_model"])
+        self.assertTrue(state["features"]["vertex_model"])
         (self.home / ".workbench" / "context.json").unlink()
         _, state = self.resolve(self.answering("a-group"), env={"TEST_WORKSPACE_API": ""})
-        self.assertFalse(state["features"]["vertex_model"])
+        self.assertTrue(state["features"]["vertex_model"])
         self.assertIn("no workspace API in wb's context", state["perimeter_error"])
 
     def test_the_perimeter_is_read_for_the_apps_workspace_not_wbs_current_one(self):
@@ -313,7 +312,7 @@ class ResolveTests(unittest.TestCase):
                 _, state = self.resolve(self.answering("a-group"))
                 self.assertIsNone(state["perimeter"])
                 self.assertIn("unexpected answer", state["perimeter_error"])
-                self.assertFalse(state["features"]["vertex_model"])
+                self.assertTrue(state["features"]["vertex_model"])
 
     def test_the_token_only_goes_to_workbench(self):
         for uri in (self.api, "https://evil.example.com", "https://workbench.verily.com:8443/api/wsm",
@@ -324,22 +323,22 @@ class ResolveTests(unittest.TestCase):
                 _, state = self.resolve(self.answering("a-group"), env={"TEST_WORKSPACE_API": ""})
                 self.assertIsNone(state["perimeter"])
                 self.assertIn("not on workbench.verily.com", state["perimeter_error"])
-                self.assertFalse(state["features"]["vertex_model"])
+                self.assertTrue(state["features"]["vertex_model"])
         self.assertEqual(FakeWorkspaceApi.asked, [])
 
     def test_a_vm_that_names_no_workspace_is_cannot_tell(self):
         _, state = self.resolve(self.answering("a-group"), env={"TEST_APP_WORKSPACE": "../x"})
         self.assertIsNone(state["perimeter"])
-        self.assertFalse(state["features"]["vertex_model"])
+        self.assertTrue(state["features"]["vertex_model"])
 
-    def test_a_kept_gemini_model_goes_when_the_workspace_is_in_a_perimeter(self):
+    def test_a_kept_gemini_model_stays_when_the_workspace_is_in_a_perimeter(self):
         self.resolve(self.answering("a-group"))
         state = json.loads(self.state.read_text())
         state["model"] = {"backend": "vertex", "name": "gemini-x", "reason": "", "message": ""}
         self.state.write_text(json.dumps(state))
         FakeWorkspaceApi.policies = PERIMETER
         _, state = self.resolve(self.answering("a-group"))
-        self.assertIsNone(state["model"]["backend"])
+        self.assertEqual(state["model"]["backend"], "vertex")
 
     def test_anyone_else_gets_the_beta_page(self):
         result, state = self.resolve(self.answering("other"))
@@ -374,8 +373,10 @@ class ResolveTests(unittest.TestCase):
         access.write_state(self.state, {"status": "ok", "tier": "alpha", "model": vertex})
         _, state = self.resolve(self.answering("a-group"))
         self.assertEqual(state["model"], vertex)
-        # Dropped to beta: Gemini is an alpha feature, so no model, and the page says why.
         _, state = self.resolve(self.answering("b-group"))
+        self.assertEqual(state["model"], vertex, "beta keeps Vertex AI")
+        # Out of every tier: no model, and the page says why.
+        _, state = self.resolve(self.answering("other"))
         self.assertIsNone(state["model"]["backend"])
         self.assertIn("current configuration", state["model"]["message"])
         vllm = {"backend": "vllm", "name": "nvidia/super", "reason": "r", "message": ""}
@@ -393,68 +394,48 @@ class ResolveTests(unittest.TestCase):
 
 
 class ModelTests(unittest.TestCase):
-    alpha = {"features": {"vertex_model": True}}
-    beta = {"features": {"vertex_model": False}}
+    on = {"features": {"vertex_model": True}}
+    off = {"features": {"vertex_model": False}}
 
-    def choose(self, state, gpus="", vllm_up=False, vertex="gemini-3.5-flash", endpoint=""):
-        return access.choose_model(state, access.gpus_from_csv(gpus), vllm_up, vertex, "nvidia/super",
-                                   endpoint)
+    def choose(self, state, vertex="gemini-3.5-flash", endpoint=""):
+        return access.choose_model(state, vertex, endpoint)
 
-    def test_without_the_gpus_only_alpha_gets_the_workspaces_endpoint_ahead_of_gemini(self):
-        model = self.choose(self.alpha, H100, endpoint="nvidia/super")
+    def test_the_workspaces_endpoint_comes_ahead_of_gemini(self):
+        model = self.choose(self.on, endpoint="nvidia/super")
         self.assertEqual((model["backend"], model["name"]), ("endpoint", "nvidia/super"))
-        model = self.choose(self.beta, H100, endpoint="nvidia/super")
-        self.assertIsNone(model["backend"], "beta runs only on the app's own GPUs")
-        self.assertEqual(self.choose(self.alpha, f"{H100}\n{H100}", endpoint="nvidia/super")["backend"], "vllm",
-                         "a machine that runs the model locally keeps it")
-        self.assertEqual(self.choose(self.beta, vllm_up=True, endpoint="nvidia/super")["backend"], "vllm")
+        model = self.choose(self.on)
+        self.assertEqual((model["backend"], model["name"]), ("vertex", "gemini-3.5-flash"))
+
+    def test_without_the_feature_or_a_vertex_model_there_is_no_model(self):
+        for model in (self.choose(self.off, endpoint="nvidia/super"), self.choose(self.on, vertex="")):
+            self.assertIsNone(model["backend"])
+            self.assertIn("current configuration", model["message"])
+
+    def test_the_local_model_is_never_chosen(self):
+        for state in (self.on, self.off):
+            self.assertNotEqual(self.choose(state)["backend"], "vllm")
 
     def test_a_kept_endpoint_model_goes_with_the_vertex_model_feature(self):
         kept = {"backend": "endpoint", "name": "nvidia/super", "reason": "", "message": ""}
-        self.assertEqual(access.kept_model(kept, self.alpha), kept)
-        self.assertIsNone(access.kept_model(kept, self.beta)["backend"])
-
-    def test_two_h100_serve_nemotron_for_everyone(self):
-        for state in (self.alpha, self.beta):
-            model = self.choose(state, f"{H100}\n{H100}")
-            self.assertEqual((model["backend"], model["name"]), ("vllm", "nvidia/super"))
-
-    def test_a_local_model_that_already_answers_is_used(self):
-        self.assertEqual(self.choose(self.beta, vllm_up=True)["backend"], "vllm")
-
-    def test_without_the_gpus_alpha_gets_vertex_and_beta_a_message(self):
-        model = self.choose(self.alpha, H100)
-        self.assertEqual((model["backend"], model["name"]), ("vertex", "gemini-3.5-flash"))
-        model = self.choose(self.beta, "NVIDIA A100-SXM4-40GB, 40960\nNVIDIA A100-SXM4-40GB, 40960")
-        self.assertIsNone(model["backend"])
-        self.assertIn("current configuration", model["message"])
-        self.assertIsNone(self.choose(self.alpha, vertex="")["backend"], "no Vertex model named")
-
-    def test_the_local_model_needs_two_gpus_of_79000_mib(self):
-        self.assertIsNone(self.choose(self.beta, "NVIDIA L4, 23034\nNVIDIA L4, 23034")["backend"])
-        self.assertIsNone(self.choose(self.beta, "NVIDIA H100 80GB HBM3, 78999\nNVIDIA H100 80GB HBM3, 81559")["backend"])
-        self.assertEqual(self.choose(self.beta, "NVIDIA H100 80GB HBM3, 79000\nNVIDIA H100 80GB HBM3, 79000")["backend"],
-                         "vllm")
+        self.assertEqual(access.kept_model(kept, self.on), kept)
+        self.assertIsNone(access.kept_model(kept, self.off)["backend"])
 
     def test_model_writes_the_choice_and_model_name_prints_it(self):
         with tempfile.TemporaryDirectory() as tmp:
             state = Path(tmp) / "access.json"
-            access.write_state(state, {"status": "ok", "tier": "alpha", "features": {"vertex_model": True}})
+            access.write_state(state, {"status": "ok", "tier": "beta", "features": {"vertex_model": True}})
             run = lambda *a: subprocess.run([sys.executable, str(AI_POLICY / "access.py"), *a, "--state", str(state)],
                                             capture_output=True, text=True, check=False)
             result = run("model-name")
             self.assertEqual(result.returncode, 1, "no model chosen yet")
-            result = run("model", "--gpus", "", "--vertex-model", "gemini-3.5-flash")
+            result = run("model", "--vertex-model", "gemini-3.5-flash")
             self.assertEqual(result.stdout.strip(), "vertex")
             self.assertEqual(run("model-name").stdout.strip(), "gemini-3.5-flash")
-            access.write_state(state, {"status": "ok", "tier": "beta", "features": {}})
-            result = run("model", "--gpus", "", "--endpoint-model", "nvidia/super")
-            self.assertEqual(result.stdout.strip(), "none", "no Vertex AI model for beta")
-            access.write_state(state, {"status": "ok", "tier": "alpha", "features": {"vertex_model": True}})
-            result = run("model", "--gpus", "", "--endpoint-model", "nvidia/super")
+            result = run("model", "--endpoint-model", "nvidia/super")
             self.assertEqual(result.stdout.strip(), "endpoint")
             self.assertEqual(run("model-name").stdout.strip(), "nvidia/super")
-            self.assertEqual(run("model", "--gpus", "").stdout.strip(), "none")
+            access.write_state(state, {"status": "ok", "tier": None, "features": {}})
+            self.assertEqual(run("model", "--vertex-model", "gemini-3.5-flash").stdout.strip(), "none")
             result = run("model-name")
             self.assertEqual(result.returncode, 1)
             self.assertIn("current configuration", result.stderr)

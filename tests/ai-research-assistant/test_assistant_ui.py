@@ -60,16 +60,16 @@ class ChipsFileTests(unittest.TestCase):
             self.assertNotIn(word, text, word)
         self.assertIsNone(re.search(r"wb-[a-z]+-[a-z]+-[0-9]{4}", text))
 
-    def test_the_chips_show_no_blocked_action_and_the_about_text_covers_both_models(self):
+    def test_the_chips_show_no_blocked_action_and_the_about_text_names_vertex_ai(self):
         chips = settings.load_chips(UI / "chips.yaml")
         prompts = " ".join(c["prompt"] for c in chips["starters"] + chips["next_steps"]).lower()
         for word in ("pubmed", "eutils", "some-other-project", "kumo"):
             self.assertNotIn(word, prompts, word)
         about = " ".join(chips["about"])
         self.assertNotIn("not sent to an outside AI service", about)
-        for words in ("runs on this app's GPUs", "alpha users can get a model on Vertex AI",
-                      "Inside a data perimeter, the model always runs on this app's GPUs"):
-            self.assertIn(words, about)
+        self.assertIn("The model runs on Vertex AI in this workspace's Google Cloud project", about)
+        for words in ("GPU", "alpha"):
+            self.assertNotIn(words, about)
 
     def test_a_chip_without_a_prompt_is_refused(self):
         with tempfile.NamedTemporaryFile("w", suffix=".yaml") as handle:

@@ -19,10 +19,14 @@ class TemplateWiringTests(unittest.TestCase):
 
     def test_the_devcontainer_installs_the_four_features_and_opens_the_mcp_server(self):
         features = self.devcontainer["features"]
-        for name in ("vllm-model", "ai-policy", "agent-sandbox", "opencode-harness", "wb-mcp-server"):
+        for name in ("vertex-model", "ai-policy", "agent-sandbox", "opencode-harness", "wb-mcp-server"):
             self.assertIn(f"./.devcontainer/features/{name}", features, name)
             self.assertTrue((FEATURES / name / "install.sh").exists(), name)
-        for name in ("vllm-model", "agent-sandbox", "opencode-harness"):
+        self.assertNotIn("./.devcontainer/features/vllm-model", features,
+                         "the model comes from Vertex AI: no vLLM, CUDA or 75 GB of weights in the app")
+        self.assertNotIn("./.devcontainer/features/workbench-tools", features,
+                         "its conda solve adds about 30 minutes to the first build, and the agent does not use it")
+        for name in ("agent-sandbox", "opencode-harness"):
             self.assertEqual(features[f"./.devcontainer/features/{name}"], {"username": "abc", "userHomeDir": "/config"})
         self.assertEqual(features["./.devcontainer/features/wb-mcp-server"]["bindAddress"], "0.0.0.0")
         self.assertEqual(features["./.devcontainer/features/wb-mcp-server"]["toolsets"], "core,workflows",
@@ -75,7 +79,7 @@ class TemplateWiringTests(unittest.TestCase):
         self.assertNotIn("AGENT_BROKER", broker["environment"], "the broker runs the commands itself")
 
     def test_the_endpoint_is_looked_up_only_for_a_person_with_the_vertex_model_feature(self):
-        """Beta runs only on the app's own GPUs: no Vertex AI call is made for them at all."""
+        """No Vertex AI call is made for a person without the feature."""
         start = (APP / "start-services.sh").read_text()
         lookup = start.index("python3 /opt/vertex-model/proxy.py find-endpoint")
         guard = start.rindex("if [[", 0, lookup)
@@ -235,20 +239,12 @@ class AccessWiringTests(unittest.TestCase):
         loop = start[start.index("Rechecking access in the background"):]
         self.assertNotIn("forget_old_access", loop)
 
-    def test_the_local_model_probe_does_not_take_the_vertex_proxy_for_vllm(self):
-        import subprocess
+    def test_the_model_is_chosen_without_probing_for_a_local_model(self):
         start = (APP / "start-services.sh").read_text()
-        match = re.search(r"jq -e --arg m \"\$\{VLLM_MODEL:-\}\" '([^']*)'", start)
-        self.assertIsNotNone(match)
-        listing = lambda owner: json.dumps({"data": [{"id": "m", "owned_by": owner}]})  # noqa: E731
-        for owner, up in (("vllm", True), ("vertex-ai", False)):
-            result = subprocess.run(["jq", "-e", "--arg", "m", "m", match.group(1)], input=listing(owner),
-                                    capture_output=True, text=True)
-            self.assertEqual(result.returncode == 0, up, owner)
-        # An entry that names no owner is not the proxy.
-        result = subprocess.run(["jq", "-e", "--arg", "m", "m", match.group(1)], input='{"data":[{"id":"m"}]}',
-                                capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0)
+        body = start[start.index("start_assistant() {"):start.index("\nreconnect_tools() {")]
+        for stale in ("nvidia-smi", "--gpus", "--vllm-up", "--vllm-model"):
+            self.assertNotIn(stale, body, stale)
+        self.assertIn('--vertex-model "${VERTEX_MODEL:-}" --endpoint-model "${endpoint_model}"', body)
 
     def test_an_unknown_or_missing_backend_is_a_failed_start(self):
         start = (APP / "start-services.sh").read_text()

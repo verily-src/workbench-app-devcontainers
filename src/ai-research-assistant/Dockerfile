@@ -1,8 +1,8 @@
 FROM lscr.io/linuxserver/code-server@sha256:01c2514e5e1c6f2d63ed1fd98b2f34ca35e29345e95eebaf96b78721e18b3dc4
 
-# What this app adds to code-server itself. The local model (vLLM), the policy compiler, the
+# What this app adds to code-server itself. The Vertex AI proxy, the policy compiler, the
 # sandbox commands and the OpenCode harness are devcontainer features (.devcontainer.json),
-# installed into this image after it: features/src/vllm-model, ai-policy, agent-sandbox and
+# installed into this image after it: features/src/vertex-model, ai-policy, agent-sandbox and
 # opencode-harness.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git jq openjdk-17-jre-headless \
@@ -11,7 +11,7 @@ RUN apt-get update \
     && mkdir -p /config/extensions /config/.cache \
     && chown -R abc:abc /config
 
-# For the user's own code against the local model's API (the vllm-model feature), and a Python
+# For the user's own code against the model's OpenAI-compatible API on port 8000, and a Python
 # project tool.
 RUN pip install --break-system-packages openai uv
 

@@ -1,16 +1,14 @@
 # AI Research Assistant
 
 Code-server with [OpenCode](https://opencode.ai) running in an
-[NVIDIA OpenShell](https://github.com/NVIDIA/OpenShell) sandbox, on a local
-[Nemotron](https://developer.nvidia.com/topics/ai/nemotron) model served by
-[vLLM](https://docs.vllm.ai) (Super VL 120B; needs two H100 80 GB). Beta users run only on those
-GPUs. On a machine without them, alpha users get a model on Vertex AI in the workspace's project
-instead: the same Nemotron model from an endpoint a workspace owner deployed (`deploy-endpoint.sh`,
-the vertex-model feature), else Gemini (`VERTEX_MODEL`). Neither is offered inside a data
-perimeter.
+[NVIDIA OpenShell](https://github.com/NVIDIA/OpenShell) sandbox, on a model on Vertex AI in the
+workspace's project: a [Nemotron](https://developer.nvidia.com/topics/ai/nemotron) model from an
+endpoint a workspace owner deployed (`deploy-endpoint.sh`, the vertex-model feature), else Gemini
+(`VERTEX_MODEL`). This is the same inside a data perimeter. The app needs no GPU and does not
+install vLLM or download model weights.
 
 The app is open to the members of two Workbench groups, beta and alpha; everyone else sees a page
-saying the assistant is not yet available. Both groups get the cohort designer and workflow runs; alpha members also get the Vertex AI models. See "Access" below.
+saying the assistant is not yet available. Both groups get the cohort designer, workflow runs and the Vertex AI models. See "Access" below.
 
 People are trusted more than agents. You keep your Workbench credentials in code-server. The
 agent runs in a sandbox that holds no credentials and whose network is deny-by-default: it reads
@@ -25,10 +23,8 @@ Template path: `src/ai-research-assistant`.
 - The agent (OpenCode) in an OpenShell sandbox.
 - The Workbench MCP server, with its core and workflow tools.
 - The cohort designer MCP server, a bundled capability.
-- Nemotron (Super VL) on vLLM. When the machine has no GPUs for it, the
-  [`vertex-model`](../../features/src/vertex-model) feature serves in its place, for alpha users
-  only, the same model from the workspace's Vertex AI endpoint (`VERTEX_ENDPOINT`), or else Gemini
-  on Vertex AI (`VERTEX_MODEL`).
+- The [`vertex-model`](../../features/src/vertex-model) feature: Nemotron (Super VL) from the
+  workspace's Vertex AI endpoint (`VERTEX_ENDPOINT`), or else Gemini on Vertex AI (`VERTEX_MODEL`).
 
 Any workflow registered in the workspace can be run through the Workbench workflow tools, with
 the person approving each run (and each registration or cancellation). Parabricks runs that
@@ -50,7 +46,7 @@ code-server (you: Workbench credentials, wb, gcloud, the wb MCP server)
 
 | Container | Role |
 |---|---|
-| `application-server` | Code-server, vLLM or the Vertex AI model server, the Workbench MCP server, the cohort designer. No Docker socket, no route to the gateway |
+| `application-server` | Code-server, the Vertex AI model server, the Workbench MCP server, the cohort designer. No Docker socket, no route to the gateway |
 | `sandbox-broker` | The only container that reaches the gateway. Runs every `agent-sandbox` command for the app, with the image's policy |
 | `openshell-gateway` | Creates sandboxes through the VM's Docker socket |
 | `opencode-web`, `assistant-ui` | The front door on port 8080: Caddy, and the assistant's UI behind it |
@@ -62,9 +58,8 @@ The app is built from these features in `features/src`. Each README is the refer
 - [`agent-sandbox`](../../features/src/agent-sandbox): the sandbox, the broker, the audit log.
 - [`ai-policy`](../../features/src/ai-policy): the policy file, the data and tool rules, the known gaps.
 - [`opencode-harness`](../../features/src/opencode-harness): OpenCode in the sandbox.
-- [`vllm-model`](../../features/src/vllm-model): the local model server, Nemotron 3.5 Super VL on 2x H100, and its settings.
 - [`cohort-designer`](../../features/src/cohort-designer): the cohort designer the agent drives, and its known limitations.
-- [`vertex-model`](../../features/src/vertex-model): Gemini on Vertex AI behind vLLM's API, in place of `vllm-model`, for a VM without the GPUs.
+- [`vertex-model`](../../features/src/vertex-model): the model, on Vertex AI behind vLLM's API. The app no longer installs [`vllm-model`](../../features/src/vllm-model) (the local model on 2x H100).
 
 ## Access
 
@@ -76,7 +71,7 @@ At start, the app checks the person's Workbench groups (`wb group list`) against
 |---|---|---|
 | `cohort_designer` | beta | The cohort designer's MCP server |
 | `workflow_runs` | beta | The Workbench workflow tools |
-| `vertex_model` | alpha | Gemini on Vertex AI when the machine cannot run Nemotron |
+| `vertex_model` | beta | The model: the workspace's Nemotron endpoint, else Gemini, on Vertex AI. On inside a data perimeter too |
 
 A person in neither group gets the "not yet available" page, and no sandbox is created. If the check cannot be
 made (wb slow or not logged in), the page says so. Until the person is admitted, the app rechecks
@@ -100,8 +95,10 @@ agent-sandbox help                         # status, logs, policy, audit, reset
 - Every self-test check should pass before you rely on the sandbox.
 - The sandbox has its own filesystem: it cannot see `/config`, your repos or the bucket mounts.
   Its files last until `agent-sandbox reset --yes`.
-- The first start builds the app and downloads 75 GB of weights; allow about 45 minutes.
-  Later starts reuse both.
+- The first start builds the app. Later starts reuse it.
+- The code-server terminal has no genomics tools (samtools, plink and the like): the app does not
+  install the `workbench-tools` feature, whose conda solve adds about 30 minutes to the first
+  build. The agent works in its own sandbox image and does not use them.
 
 ## What the sandbox contains, and what it doesn't
 
@@ -156,9 +153,9 @@ events but does carry websockets, so the UI's server relays OpenCode's events ov
   of its own. A flaw in that sanitizing would be script in your browser on the origin of
   code-server, whose terminal holds your Workbench credentials. Nothing in this app separates
   the two.
-- **The access and perimeter checks decide what the app offers, not what the person may reach
-  with their own Workbench access.** They are not a boundary against the app's own user, who
-  has root in the app container and can edit the state file the checks write.
+- **The access check decides what the app offers, not what the person may reach with their own
+  Workbench access.** It records the data perimeter but changes nothing for it. It is not a boundary against the app's own user, who
+  has root in the app container and can edit the state file the check writes.
 - **Leaving a group takes effect at the app's next start.** The checks run at each start, and
   until a person is admitted, in the background.
 - **The gateway holds the VM's Docker socket** and is unauthenticated. Anything on the VM's
@@ -192,9 +189,8 @@ events but does carry websockets, so the UI's server relays OpenCode's events ov
   sandbox from the image once, then only starts it again. After an upgrade that changes the
   agent's instructions or skills, run `agent-sandbox reset --yes` (it deletes the sandbox's
   files: download what you need first), or use a new app.
-- **In a workspace inside a data perimeter** (such as All of Us), the app needs two H100 80 GB GPUs:
-  the Vertex AI models (the endpoint and Gemini) are off there for everyone, and also whenever the
-  app cannot read the workspace's policies. Workflow runs are not supported inside a perimeter yet: its
+- **In a workspace inside a data perimeter** (such as All of Us), the model is still on Vertex AI.
+  The VM must reach the Vertex AI API from inside the perimeter. Workflow runs are not supported inside a perimeter yet: its
   batch VMs have no internet to pull workflow containers.
 
 ## Troubleshooting
@@ -202,14 +198,14 @@ events but does carry websockets, so the UI's server relays OpenCode's events ov
 ```sh
 agent-sandbox status
 agent-sandbox logs 200
-tail -f ~/vllm-server.log ~/.vertex-model/server.log /tmp/wb-mcp-server.log ~/.cohort-designer/server.log
+tail -f ~/.vertex-model/server.log /tmp/wb-mcp-server.log ~/.cohort-designer/server.log
 ```
 
 | Symptom | Check |
 |---|---|
 | The page says the assistant is not yet available ("Thanks for Your Interest") | `jq '.groups, .tier' /config/.ara/access.json`: the groups checked and the tier found. After being added to a group, the assistant starts within about five minutes; `tail ~/ai-research-assistant-access.log` |
 | The page says it couldn't verify access | `jq .error /config/.ara/access.json`; `wb auth status`; `tail ~/ai-research-assistant-access.log` |
-| The page says the assistant can't run on this app's current configuration, or couldn't start | `jq .model /config/.ara/access.json`; `nvidia-smi`. Without two H100 80 GB GPUs only alpha users get a model (the workspace's endpoint, else Gemini) |
+| The page says the assistant can't run on this app's current configuration, or couldn't start | `jq .model /config/.ara/access.json`; `tail ~/.vertex-model/server.log`. The model is the workspace's endpoint, else Gemini; the VM's service account needs Vertex AI access |
 | A tool server shows failed in the side panel | OpenCode connects once; start-services.sh reconnects failed servers at start. By hand: `curl -X POST -d '{}' http://sandbox-broker:4096/mcp/<name>/connect` in a code-server terminal |
 | The workflow tools are missing | `jq .features /config/.ara/access.json`: they are a beta feature, on for both groups |
 | `the OpenShell gateway is not reachable` | On the VM: `docker logs openshell-gateway` |
@@ -217,7 +213,6 @@ tail -f ~/vllm-server.log ~/.vertex-model/server.log /tmp/wb-mcp-server.log ~/.c
 | OpenCode can't reach the model | `agent-sandbox logs` for a denied `host.openshell.internal:8000`; `curl localhost:8000/v1/models` |
 | The `wb` tools are missing in the sandbox | `agent-sandbox policy explain`; `tail /tmp/wb-mcp-server.log` |
 | Gemini is refused (`Vertex AI refused a test request` at start) | The VM's service account needs `roles/aiplatform.user` and the Vertex AI API; `tail ~/.vertex-model/server.log` |
-| vLLM exits during startup | `tail -n 100 ~/vllm-server.log`. CUDA errors mean the driver is older than 580; out of memory means lowering `VLLM_CONTEXT_LENGTH` or `VLLM_MAX_NUM_SEQS` |
 | Something legitimate is blocked | `agent-sandbox logs` shows the program and destination. A dataset or bucket must be in the workspace; a tool or a new destination needs a new image |
 
 Tests: `python3 -m unittest discover -s tests/<suite>` for each of `agent-sandbox`, `ai-policy`,

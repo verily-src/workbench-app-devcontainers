@@ -64,7 +64,7 @@ class RecipeTests(unittest.TestCase):
 
 
 class AppTests(unittest.TestCase):
-    def test_the_app_serves_super_vl_with_room_in_shared_memory_and_context(self):
+    def test_the_app_keeps_the_model_settings_but_does_not_install_vllm(self):
         compose = yaml.safe_load((APP / "docker-compose.yaml").read_text())
         app = compose["services"]["app"]
         self.assertEqual(app["shm_size"], "32g")
@@ -73,8 +73,8 @@ class AppTests(unittest.TestCase):
         self.assertNotIn("VLLM_RECIPE", env)
         self.assertEqual(compose["services"]["sandbox-broker"]["environment"]["AGENT_CONTEXT_LENGTH"], env["VLLM_CONTEXT_LENGTH"])
         features = json.loads((APP / ".devcontainer.json").read_text())["features"]
-        self.assertEqual(features["./.devcontainer/features/vllm-model"], {"username": "abc", "userHomeDir": "/config"})
-        self.assertEqual([name for name in features if "vllm" in name], ["./.devcontainer/features/vllm-model"])
+        self.assertEqual([name for name in features if "vllm" in name], [],
+                         "the app serves only Vertex AI models: no vLLM, CUDA or weights in its image")
 
     def test_start_services_starts_the_one_server(self):
         start = (APP / "start-services.sh").read_text()

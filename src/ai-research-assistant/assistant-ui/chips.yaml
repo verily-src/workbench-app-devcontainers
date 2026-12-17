@@ -45,4 +45,4 @@ next_steps:
 about:
   - The assistant runs in an OpenShell sandbox with no credentials of its own.
   - It cannot connect to the internet. OpenShell blocks every connection except to the model, this workspace's data and the tools listed above.
-  - The model runs on this app's GPUs. Where the app has no GPUs for it, alpha users can get a model on Vertex AI instead (Gemini, or a Nemotron endpoint in this workspace's Google Cloud project). Inside a data perimeter, the model always runs on this app's GPUs.
+  - The model runs on Vertex AI in this workspace's Google Cloud project (a Nemotron endpoint, else Gemini).

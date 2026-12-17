@@ -130,7 +130,7 @@ BigQuery dataset gets no designer: it refuses to start with nothing to read.
 - An approval given through MCP is recorded as the driver's, not a person's.
 - Sampled rows and column profiles come back in the designer's replies, so they reach the
   agent's transcript.
-- The designer's replies carry exact counts, including 1 to 19; only the agent's instructions
+- The designer's replies carry exact counts, including 1 to 20; only the agent's instructions
   keep them out of its answers.
 - A column named in capitals is handled for a person's sex at a lock; other places that write a
   column name into a formula may not handle one.

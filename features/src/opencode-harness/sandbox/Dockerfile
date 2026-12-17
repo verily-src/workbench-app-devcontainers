@@ -45,6 +45,15 @@ COPY .devcontainer/features/agent-sandbox/sandbox/wbdata.py /opt/venv/lib/python
 RUN useradd --uid 1500 --home-dir /sandbox --create-home --shell /bin/bash sandbox \
     && install -d -o sandbox -g sandbox /sandbox/work
 
+# The agent's skills, where OpenCode looks for global skills ($HOME/.config/opencode/skills).
+# Root-owned and read-only, so the agent cannot rewrite a policy skill. Its folder is sticky and
+# world-writable, as /tmp is: OpenCode can still write its own files there, but the agent cannot
+# rename or delete the root-owned skills. The rules themselves are also in the root-owned
+# instructions.md, so replacing the whole folder does not remove them.
+RUN install -d -o sandbox -g sandbox /sandbox/.config \
+    && install -d -m 1777 /sandbox/.config/opencode
+COPY .devcontainer/features/agent-sandbox/sandbox/skills /sandbox/.config/opencode/skills
+
 # Turn off the OpenCode features that would reach the internet. `sandbox exec` doesn't pass
 # these on, so the harness file sets them again; here they apply to `docker run`.
 ENV HOME=/sandbox \

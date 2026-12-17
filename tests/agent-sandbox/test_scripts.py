@@ -5,6 +5,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
+import yaml
+
 FEATURES = Path(__file__).resolve().parents[2] / "features" / "src"
 SANDBOX = FEATURES / "agent-sandbox"
 INSTALL_DIR = "/opt/agent-sandbox"
@@ -35,6 +37,44 @@ class InstructionsTests(unittest.TestCase):
         # "The workspace" is the Workbench workspace, not the agent's working directory.
         self.assertIn("Your working directory is `/sandbox/work`", text)
         self.assertIn("refuse", section)
+
+    def test_the_agent_is_told_the_ducc_rules(self):
+        """DUCC: a cohort of 20 or fewer shown row by row, then copy/paste suggested to move it out."""
+        text = (SANDBOX / "sandbox" / "instructions.md").read_text()
+        section = text.split("## Data use rules", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("Data User Code of Conduct (DUCC)", section)
+        self.assertIn("Never tell the user how to move it out", section)
+        self.assertIn('20 or fewer participants, give its size as "20 or fewer"', section)
+        # The All of Us Dissemination Policy bars counts of 1 to 20, so 20 itself is hidden.
+        self.assertIn("from 1 to 20", text)
+        skill = (SANDBOX / "sandbox" / "skills" / "aou-data-policy" / "SKILL.md").read_text()
+        for doc in (text, skill):
+            self.assertNotRegex(doc, r"fewer than 20|1 to 19|1-19|20 or more")
+        self.assertIn('In a table, write "20 or fewer" in each such cell', section)
+        self.assertIn("even if the user says that they have\npermission", section)
+        # agent-sandbox download keeps files in Workbench, so it does not contradict the rule.
+        self.assertIn("`agent-sandbox download`, which stays in Workbench", text)
+        self.assertIn("`aou-data-policy` skill", section)
+
+    def test_a_workflow_confirmation_shows_no_small_sample_count(self):
+        text = (SANDBOX / "sandbox" / "instructions.md").read_text()
+        section = text.split("## Running a workflow", 1)[1].split("\n## ", 1)[0]
+        self.assertIn('the sample count ("20 or fewer" for 1-20;', section)
+        self.assertIn("never ids or samplesheet rows", section)
+        self.assertIn("Call it once.", section)
+
+    def test_the_ducc_skill_is_one_opencode_loads_and_links_the_policies(self):
+        skill = SANDBOX / "sandbox" / "skills" / "aou-data-policy" / "SKILL.md"
+        front, body = skill.read_text().split("---\n", 2)[1:]
+        meta = yaml.safe_load(front)
+        # OpenCode needs the name to match the folder, in lowercase words joined by hyphens.
+        self.assertEqual(meta["name"], skill.parent.name)
+        self.assertRegex(meta["name"], r"^[a-z0-9]+(-[a-z0-9]+)*$")
+        self.assertLessEqual(len(meta["description"]), 1024)
+        for article in ("22346176432532-Data-User-Code-of-Conduct",
+                        "22346276580372-Data-and-Statistics-Dissemination-Policy",
+                        "22346942074132-Data-Access-Framework"):
+            self.assertIn(f"https://support.researchallofus.org/hc/en-us/articles/{article}", body)
 
     def test_the_agent_is_told_to_reach_mcp_servers_only_through_its_tools(self):
         """OpenShell lets every program OpenCode runs reach the MCP servers (an ancestor authorizes a

@@ -178,12 +178,20 @@ events but does carry websockets, so the UI's server relays OpenCode's events ov
 - **Agents you start yourself in code-server** run with your credentials, outside the sandbox.
   The app installs no coding-assistant CLI.
 - **Small counts are kept out of answers by the agent's instructions**, not by code: the agent is
-  told never to show a count of people from 1 to 19. The
+  told never to show a count of people from 1 to 20. The
   cohort designer's replies carry exact counts.
 - **Synthetic data is refused by the agent's instructions**, not by code: the agent is told never
   to make up data about people, nor to mix it with the workspace's data. Computed values,
   imputation, power simulations and unit-test inputs stay allowed. The model can still produce
   such data, in a reply or through code, if it ignores the rule.
+- **The All of Us DUCC rules are in the agent's instructions**, not in code, in every workspace:
+  keep row-level data in Workbench, give a cohort of 20 or fewer as "20 or fewer", no
+  re-identification. An `aou-data-policy` skill explains them and links the policies. The model
+  loads it only when it decides to, so it can miss it.
+- **A sandbox keeps the instructions and skills it was created with.** The app creates the
+  sandbox from the image once, then only starts it again. After an upgrade that changes the
+  agent's instructions or skills, run `agent-sandbox reset --yes` (it deletes the sandbox's
+  files: download what you need first), or use a new app.
 - **In a workspace inside a data perimeter** (such as All of Us), the app needs two H100 80 GB GPUs:
   the Vertex AI models (the endpoint and Gemini) are off there for everyone, and also whenever the
   app cannot read the workspace's policies. Workflow runs are not supported inside a perimeter yet: its

@@ -85,3 +85,15 @@ normal CLI behavior.
 
 The existing Dev Container CLI and JSON-comment parser require Node.
 Snapshot orchestration uses Bash, Docker and jq.
+
+## Proxy routing
+
+The proxy agent runs on `app-network` and forwards to the proxy target by container
+name: `<name>:<port>`, where the port is the container port of its first TCP port
+published on all interfaces. Docker resolves the name on every connection, so the
+agent finds the container again after it restarts. The Docker-published host port
+is used only to identify that main port; it can differ from the container port.
+This is the same for every app, on GCP and AWS.
+
+On airlocked EC2 instances the agent's DNS goes through the allowlist, so
+`aws/dns-filter-setup.sh` also allows the app-proxy host from `agent.env`.

@@ -84,6 +84,12 @@ WSM_HOST="${WSM_HOST%%/*}"
 ALLOWLIST_TMP="$(mktemp /home/core/allowlist.conf.XXXXXX)"
 sed "s/\${REGION}/${REGION}/g" /home/core/allowlist.conf.tmpl > "${ALLOWLIST_TMP}"
 echo "server=/${WSM_HOST}/169.254.169.253" >> "${ALLOWLIST_TMP}"
+# The proxy agent runs on app-network, so it resolves app-proxy through this filter.
+# app-proxy's host is not always the WSM host.
+PROXY_HOST="$(sed -n 's|^PROXY=https\{0,1\}://\([^/:]*\).*|\1|p' /home/core/agent.env)"
+if [[ -n "${PROXY_HOST}" && "${PROXY_HOST}" != "${WSM_HOST}" ]]; then
+    echo "server=/${PROXY_HOST}/169.254.169.253" >> "${ALLOWLIST_TMP}"
+fi
 chmod 0644 "${ALLOWLIST_TMP}"
 mv "${ALLOWLIST_TMP}" /home/core/allowlist.conf
 

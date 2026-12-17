@@ -22,20 +22,14 @@ source "$(dirname "${BASH_SOURCE[0]}")/container-utils.sh"
 # Fail before starting the proxy so incomplete airlock provisioning is retried.
 validate_airlock_snapshot
 PROXY_CONTAINER=$(find_proxy_container)
-# Start an existing frontend without recreating it, before reading its published port.
+# Start an existing frontend without recreating it, before reading its main port.
 if [[ "${PROXY_CONTAINER}" != application-server ]]; then
     docker start "${PROXY_CONTAINER}"
 fi
-PORT="$(docker inspect "${PROXY_CONTAINER}" \
-  | jq -r '.[].NetworkSettings.Ports | to_entries[]? | .value[]? | select(.HostIp == "0.0.0.0" or .HostIp == "::") | .HostPort' \
-  | head -n 1)"
-readonly PORT
-if [[ -z "${PORT}" ]]; then
-    echo "Error: Proxy target port is empty."
-    exit 1
-fi
+TARGET="$(proxy_target_address "${PROXY_CONTAINER}")"
+readonly TARGET
 
-echo "Proxy agent port should listen at port ${PORT}"
+echo "Proxy agent target is ${TARGET}"
 
 # shellcheck source=/dev/null
 source /home/core/agent.env
@@ -81,9 +75,9 @@ docker run \
   --log-opt max-file=3 \
   --name "proxy-agent" \
   --restart=unless-stopped \
-  --net=host "${PROXY_IMAGE}" \
+  --network=app-network "${PROXY_IMAGE}" \
   --proxy="${PROXY}" \
-  --host="${HOSTNAME}":"${PORT}" \
+  --host="${TARGET}" \
   --compute-platform="${COMPUTE_PLATFORM^^}" \
   --shim-path="${SHIM_PATH}" \
   --rewrite-websocket-host="${REWRITE_WEBSOCKET_HOST}" \

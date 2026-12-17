@@ -5,7 +5,7 @@ also require Docker with Compose.
 
 ```bash
 npm ci --prefix startupscript/butane
-bats scripts/test/parse-devcontainer.bats scripts/test/devcontainer.bats scripts/test/container-utils.bats
+bats scripts/test/parse-devcontainer.bats scripts/test/devcontainer.bats scripts/test/container-utils.bats scripts/test/proxy-target.bats
 
 docker pull python:3.12-alpine
 docker build -t workbench-parser-test -f scripts/test/integration/parse-devcontainer.Dockerfile scripts/test/integration

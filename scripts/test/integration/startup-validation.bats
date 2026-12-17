@@ -33,9 +33,9 @@ case "$*" in
     'ps -aq --no-trunc --filter label=com.docker.compose.project=fixture --filter label=com.verily.workbench.proxy-target=true') cat /home/core/proxy-target ;;
     'inspect --format '*) echo fixture ;;
     'inspect application-server')
-        jq -n --argjson airlock "$(cat /home/core/airlock)" '[{Config:{Labels:{
+        jq -n --argjson airlock "$(cat /home/core/airlock)" '[{Name:"/application-server",Config:{Labels:{
             "devcontainer.metadata":([{customizations:{workbench:{AIRLOCK_ENABLED:$airlock}}}] | tojson)
-        }},NetworkSettings:{Ports:{"8080/tcp":[{HostIp:"0.0.0.0",HostPort:"8080"}]}}}]'
+        }},NetworkSettings:{Ports:{"8080/tcp":[{HostIp:"0.0.0.0",HostPort:"49152"}]},Networks:{"app-network":{IPAddress:"172.18.0.2"}}}}]'
         ;;
     'start browser')
         test ! -f /home/core/fail-start
@@ -43,7 +43,7 @@ case "$*" in
         ;;
     'inspect browser')
         test -f /home/core/browser-running
-        echo '[{"NetworkSettings":{"Ports":{"3000/tcp":[{"HostIp":"0.0.0.0","HostPort":"3000"}]}}}]'
+        echo '[{"Name":"/browser","NetworkSettings":{"Ports":{"3000/tcp":[{"HostIp":"0.0.0.0","HostPort":"49153"}]},"Networks":{"app-network":{"IPAddress":"172.18.0.3"}}}}]'
         ;;
     'inspect application-server browser proxy-agent'|'inspect application-server application-server proxy-agent')
         echo '[{"State":{"Running":true}},{"State":{"Running":true}},{"State":{"Running":true}}]'
@@ -101,7 +101,7 @@ assert_startup_rejected() {
     printf 'STARTED\n' > "${CORE}/status"
     startup_script 060-start-proxy-agent.sh proxy-image gcp
     startup_script probe-proxy-readiness.sh
-    grep -q '^docker run ' "${CORE}/calls"
+    grep -q '^docker run .*--network=app-network .*--host=browser:3000' "${CORE}/calls"
     [ "$(cat "${CORE}/status")" = COMPLETE ]
 }
 
@@ -111,6 +111,13 @@ assert_startup_rejected() {
     startup_script 060-start-proxy-agent.sh proxy-image gcp
     startup_script probe-proxy-readiness.sh
     [ "$(cat "${CORE}/status")" = COMPLETE ]
+    grep -q '^docker run .*--network=app-network .*--host=application-server:8080' "${CORE}/calls"
     run grep -E '^docker start |^docker image inspect workbench-local-snapshot:devcontainer$' "${CORE}/calls"
     [ "${status}" = 1 ]
+}
+
+@test "EC2 routes to the container by name too" {
+    printf 'false\n' > "${CORE}/airlock"
+    startup_script 060-start-proxy-agent.sh proxy-image ec2
+    grep -q '^docker run .*--network=app-network .*--host=browser:3000' "${CORE}/calls"
 }

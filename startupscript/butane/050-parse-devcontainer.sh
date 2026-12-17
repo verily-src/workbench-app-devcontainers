@@ -67,13 +67,37 @@ replace_template_options() {
     fi
 }
 
+nvidia_gpu_attached() {
+    # True when the VM has an NVIDIA display or 3D controller on the PCI bus. Read from
+    # sysfs, which lists attached hardware whether or not its driver is loaded.
+    local device
+    for device in "${GPU_PCI_DEVICES:-/sys/bus/pci/devices}"/*; do
+        [[ -r "${device}/vendor" && -r "${device}/class" ]] || continue
+        if [[ "$(< "${device}/vendor")" == 0x10de && "$(< "${device}/class")" == 0x03* ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 detect_gpu() {
-    # Detect NVIDIA GPUs
+    # Returns 0 when NVIDIA GPUs are usable, 1 when the VM has none, and 2 when a GPU
+    # is attached but nvidia-smi does not work.
+    #
+    # The driver service runs before this script (devcontainer.service is ordered after
+    # docker.service, which is ordered after nvidia.service), but it can still fail, for
+    # example when the driver does not build for a new kernel. A failing nvidia-smi alone
+    # therefore does not mean the VM has no GPU: treating it that way recreates
+    # application-server without the GPU runtime on a VM that has, and is billed for,
+    # GPUs. Fail instead; devcontainer.service retries this script, which covers
+    # nvidia-smi being briefly unavailable.
     if nvidia-smi > /dev/null 2>&1; then
-        return 0  # GPU detected
-    else
-        return 1  # No GPU detected
+        return 0
     fi
+    if nvidia_gpu_attached; then
+        return 2
+    fi
+    return 1
 }
 
 handle_container_state_changed() {
@@ -256,6 +280,14 @@ if [[ -f "${DEVCONTAINER_DOCKER_COMPOSE_PATH}" ]]; then
 fi
 
 gpu_exists=$(detect_gpu; echo $?)
+if [[ "${gpu_exists}" == "2" ]]; then
+    # Fail before container-state is written: continuing would record "no GPU", remove
+    # application-server, and leave the app reporting as running with no usable GPU.
+    readonly GPU_ERROR="An NVIDIA GPU is attached to this VM but its driver did not load. Try stopping and starting the app."
+    echo "ERROR: ${GPU_ERROR}" >&2
+    set_metadata "startup_script/message" "${GPU_ERROR}"
+    exit 1
+fi
 readonly JSONC_STRIP_COMMENTS=/home/core/jsoncStripComments.mjs
 APP_SERVICE=$("${JSONC_STRIP_COMMENTS}" < "${DEVCONTAINER_CONFIG_PATH}" |
     jq -r '.service')

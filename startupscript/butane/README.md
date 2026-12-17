@@ -34,6 +34,14 @@ Compose project. Other devcontainers on the host, including apps created through
 Playground, do not affect this lookup. Ordinary apps need no extra label. Readiness
 checks both the app and frontend, along with proxy-agent.
 
+A VM counts as having a GPU when `nvidia-smi` works on the host. If an NVIDIA
+device is attached (PCI vendor `0x10de`, read from sysfs) but `nvidia-smi` does
+not work, the parser exits with an error and a `startup_script/message` before
+writing `container-state` or removing the app. A driver that failed to load
+must not be recorded as "no GPU", which would recreate `application-server`
+without the GPU runtime. `devcontainer.service` retries the parser, which
+covers `nvidia-smi` being briefly unavailable.
+
 GPU configuration targets the backend service named in `.devcontainer.json`.
 The memory-limit and shared-memory placeholders appear only in that service's
 Compose section, so rendering hardware changes leaves Chromium's settings alone.

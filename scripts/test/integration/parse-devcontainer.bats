@@ -70,6 +70,7 @@ teardown() {
 parse() {
     docker run --rm --pull never --network none \
         -v "$REPO_ROOT:/repo:ro" -v "$CORE:/home/core" \
+        -e GPU_PCI_DEVICES \
         -e PATH=/home/core/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
         workbench-parser-test bash -ec '
             ln -sfn /repo /home/core/devcontainer
@@ -238,4 +239,49 @@ exercise_lifecycle() {
 
 @test "complete parser handles regular app first creation and restarts" {
     exercise_lifecycle r-analysis false
+}
+
+attach_nvidia_gpu() {
+    # A PCI device as sysfs lists it: NVIDIA vendor, 3D-controller class.
+    mkdir -p "$CORE/pci/0000:00:04.0"
+    printf '0x10de\n' > "$CORE/pci/0000:00:04.0/vendor"
+    printf '0x030200\n' > "$CORE/pci/0000:00:04.0/class"
+    export GPU_PCI_DEVICES=/home/core/pci
+}
+
+prepare_app() {
+    cp "$REPO_ROOT/src/r-analysis/.devcontainer.json" "$CORE/app/.devcontainer.json"
+    cp "$REPO_ROOT/src/r-analysis/docker-compose.yaml" "$CORE/app/docker-compose.yaml"
+    printf 'primary-id\n' > "$CORE/container-id"
+}
+
+@test "an attached GPU with a working driver is used" {
+    prepare_app
+    attach_nvidia_gpu
+    touch "$CORE/gpu"
+    parse
+    AIRLOCKED=false check_settings 1 67108864 7516192768
+    [ "$(sed -n 1p "$CORE/container-state")" = 'gpu=0' ]
+}
+
+@test "an attached GPU whose driver does not work fails without touching the app" {
+    prepare_app
+    attach_nvidia_gpu
+    printf '%s\n' 'gpu=0' 'shm-size=64m' 'mem-limit=7168m' > "$CORE/container-state"
+    run parse
+    [ "$status" -ne 0 ]
+    assert_no_call '^docker rm '
+    [ "$(cat "$CORE/container-id")" = primary-id ]
+    [ "$(sed -n 1p "$CORE/container-state")" = 'gpu=0' ]
+    grep -q 'driver did not load' "$CORE/published.json"
+}
+
+@test "a VM with no NVIDIA hardware is treated as having no GPU" {
+    prepare_app
+    mkdir -p "$CORE/pci/0000:00:03.0"
+    printf '0x1af4\n' > "$CORE/pci/0000:00:03.0/vendor"
+    printf '0x020000\n' > "$CORE/pci/0000:00:03.0/class"
+    export GPU_PCI_DEVICES=/home/core/pci
+    parse
+    AIRLOCKED=false check_settings 0 67108864 7516192768
 }

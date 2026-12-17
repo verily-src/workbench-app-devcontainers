@@ -122,7 +122,7 @@ get. `access.py` reads them.
 ```
 access.py check   [--config-dir DIR]     # DIR defaults to the image's /opt/agent-sandbox/config
 access.py resolve --state access.json [--config-dir DIR] [--timeout 180]
-access.py model   --state access.json --gpus CSV [--vllm-up] [--vertex-model M] [--vllm-model M]
+access.py model   --state access.json [--vertex-model M] [--endpoint-model M]
 access.py model-failed --state access.json --message TEXT
 access.py model-name --state access.json
 ```
@@ -131,10 +131,9 @@ access.py model-name --state access.json
 app's workspace from Workbench's workspace API, and writes the state file. The workspace is the one
 the VM's metadata names (`terra-workspace-id`), not the CLI's current one, so `wb workspace set`
 does not change the answer. A workspace with the
-`terra/exfil-perimeter-constraint` policy is inside a data perimeter (such as All of Us): there
-the `vertex_model` feature (the endpoint and Gemini) is off whatever the tier, since it sends data
-to a model service outside the VM. It is also off when the policies cannot be read: no answer, an
-answer for another workspace, or one without a list of policies. The state file holds:
+`terra/exfil-perimeter-constraint` policy is inside a data perimeter (such as All of Us). The state
+file records it (`perimeter`, or `perimeter_error` when the policies cannot be read) and changes no
+feature: All of Us allows Vertex AI inside its perimeter. The state file holds:
 `status` (`ok`, or `error` when the check could not be made), `tier` (`alpha`, `beta` or none),
 `features` (each on or off), `off` (the servers and tool groups to leave out), `message` (what
 the page shows a person it does not admit) and, for an invalid configuration, `title` (the
@@ -146,11 +145,11 @@ At each start of the app, start-services.sh removes the state file before its fi
 until that finishes (up to 180 s) the page and the broker see no state and refuse; the rechecks
 after it keep the last state while they run.
 
-`model` adds the model the app serves: the local model when the machine has the GPUs it
-needs (two of 79,000 MiB or more, such as two H100 80 GB) or vLLM already answers for it (`--vllm-up`; the Vertex AI proxy on the same port does not count); else, only for a person with
-the `vertex_model` feature (alpha, never inside a data perimeter), the Nemotron model a Vertex AI
-endpoint in the workspace's project serves (`--endpoint-model`, which the vertex-model feature's
-`find-endpoint` found), else Gemini on Vertex AI; else none, with a message for the page. `model-failed` replaces
+`model` adds the model the app serves, only from Vertex AI and only for a person with the
+`vertex_model` feature (beta): the Nemotron model a Vertex AI endpoint in the workspace's project
+serves (`--endpoint-model`, which the vertex-model feature's `find-endpoint` found), else Gemini on
+Vertex AI; else none, with a message for the page. The app no longer installs vLLM, so `model` never
+chooses it. `model-failed` replaces
 it with no model and a message, when the app could not start the one it chose. `model-name`
 prints the chosen model, for `AGENT_MODEL_COMMAND`. A later `resolve` (`agent-sandbox policy`) keeps the model,
 since nothing restarts it; a Vertex AI model stays only while the person still has `vertex_model`.

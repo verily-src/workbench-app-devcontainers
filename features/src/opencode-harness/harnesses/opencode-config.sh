@@ -70,7 +70,7 @@ jq -nc --arg model "${MODEL}" --arg url "${URL}" --argjson models "${models}" \
   "provider": {
     "vllm": {
       "npm": "@ai-sdk/openai-compatible",
-      "name": "vLLM (local)",
+      "name": "Research Assistant model",
       "options": {"baseURL": $url},
       "models": $models
     }

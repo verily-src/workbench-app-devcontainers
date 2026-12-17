@@ -9,7 +9,7 @@ Two files in the image, beside ai-policy.yaml, decide it:
   groups).
 
 `resolve` reads the person's groups with `wb group list`, and whether the workspace is in a data
-perimeter (no Gemini there), and writes the outcome to a state file
+perimeter (recorded only), and writes the outcome to a state file
 that start-services.sh, the policy compiler and the assistant UI read. `model` adds the model the
 app serves there, `model-failed` records that it did not start, and `model-name` prints it.
 `check` validates the two files.
@@ -55,7 +55,7 @@ ERROR_MESSAGE = "We couldn't verify your access to the Research Assistant. Retry
 # The access configuration is invalid, so the app is off for everyone (the error says why).
 CONFIG_ERROR_TITLE = "The Research Assistant is unavailable"
 CONFIG_ERROR_MESSAGE = "The Research Assistant is currently unavailable. Please try again later."
-NO_GPU_MESSAGE = "The Research Assistant can't run on this app's current configuration."
+NO_MODEL_MESSAGE = "The Research Assistant can't run on this app's current configuration."
 
 
 class InvalidConfig(Exception):
@@ -230,9 +230,6 @@ def run_wb(wb, org, timeout):
 
 # The workspace policy that puts it in a data perimeter (VPC Service Controls), such as All of Us.
 PERIMETER_POLICY = ("terra", "exfil-perimeter-constraint")
-# Off inside a perimeter, and whenever the app cannot tell: these send the workspace's data to a
-# model service outside the VM.
-OFF_IN_PERIMETER = ("vertex_model",)
 
 
 # Where the Workspace Manager lives, and where the VM says which workspace this app belongs to.
@@ -309,57 +306,25 @@ def resolve(config_dir, wb="wb", timeout=180, perimeter=None):
         state["perimeter"] = (perimeter or perimeter_of)(wb, timeout)
     except RuntimeError as exc:
         state.update(perimeter=None, perimeter_error=str(exc))
-    if state["perimeter"] != "":
-        for name in OFF_IN_PERIMETER:
-            if name in on:
-                on[name] = False
     state.update(features=on, off=off_parts(features, on))
     return state
 
 
-def gpus_from_csv(text):
-    """[(name, memory MiB)] from `nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits`."""
-    gpus = []
-    for line in (text or "").splitlines():
-        name, _, memory = line.rpartition(",")
-        try:
-            gpus.append((name.strip(), int(float(memory.strip()))))
-        except ValueError:
-            continue
-    return gpus
-
-
-# What the local model (the vllm-model feature) needs: this many GPUs of at least this many MiB.
-LOCAL_GPUS = 2
-LOCAL_GPU_MIB = 79000
-
-
-def choose_model(state, gpus, vllm_up, vertex_model="", vllm_model="", endpoint_model=""):
-    """Which model the app serves: {"backend": "vllm" | "endpoint" | "vertex" | None, "name",
-    "reason", "message"}.
-    The local Nemotron model when this machine runs it (or vLLM already answers for it; the Vertex AI
-    proxy on the same port does not count, vllm_up is for vLLM alone). Otherwise, only for
-    a person with the vertex_model feature (alpha, and never inside a data perimeter): the Nemotron
+def choose_model(state, vertex_model="", endpoint_model=""):
+    """Which model the app serves: {"backend": "endpoint" | "vertex" | None, "name", "reason",
+    "message"}. Only Vertex AI models, for a person with the vertex_model feature: the Nemotron
     model a Vertex AI endpoint in the workspace's project serves (endpoint_model, found by the
     vertex-model feature), else Gemini on Vertex AI. Otherwise none."""
-    fitting = [g for g in gpus if g[1] >= LOCAL_GPU_MIB]
-    if vllm_up:
-        return {"backend": "vllm", "name": vllm_model, "reason": "a local model already answers", "message": ""}
-    if len(fitting) >= LOCAL_GPUS:
-        return {"backend": "vllm", "name": vllm_model,
-                "reason": f"{len(fitting)} GPUs fit the local model", "message": ""}
-    have = f"{len(gpus)} GPU{'s' if len(gpus) != 1 else ''}"
-    if (state.get("features") or {}).get("vertex_model"):
-        if endpoint_model:
-            return {"backend": "endpoint", "name": endpoint_model,
-                    "reason": f"{have}; the workspace's Vertex AI endpoint serves it", "message": ""}
-        if vertex_model:
-            return {"backend": "vertex", "name": vertex_model, "reason": f"{have}; Gemini on Vertex AI",
-                    "message": ""}
-        return {"backend": None, "name": "", "reason": f"{have} and no Vertex AI model set (VERTEX_MODEL)",
-                "message": NO_GPU_MESSAGE}
-    return {"backend": None, "name": "", "reason": f"{have}; Vertex AI models are an alpha feature",
-            "message": NO_GPU_MESSAGE}
+    if not (state.get("features") or {}).get("vertex_model"):
+        return {"backend": None, "name": "", "reason": "the vertex_model feature is off",
+                "message": NO_MODEL_MESSAGE}
+    if endpoint_model:
+        return {"backend": "endpoint", "name": endpoint_model,
+                "reason": "the workspace's Vertex AI endpoint serves it", "message": ""}
+    if vertex_model:
+        return {"backend": "vertex", "name": vertex_model, "reason": "Gemini on Vertex AI", "message": ""}
+    return {"backend": None, "name": "", "reason": "no Vertex AI model set (VERTEX_MODEL)",
+            "message": NO_MODEL_MESSAGE}
 
 
 def kept_model(previous, state):
@@ -370,8 +335,8 @@ def kept_model(previous, state):
     if not isinstance(previous, dict) or not previous.get("backend"):
         return previous if isinstance(previous, dict) else None
     if previous["backend"] in ("vertex", "endpoint") and not (state.get("features") or {}).get("vertex_model"):
-        return {"backend": None, "name": "", "reason": "Vertex AI models are an alpha feature",
-                "message": NO_GPU_MESSAGE}
+        return {"backend": None, "name": "", "reason": "the vertex_model feature is off",
+                "message": NO_MODEL_MESSAGE}
     return previous
 
 
@@ -387,10 +352,7 @@ def main(argv=None):
     res.add_argument("--timeout", type=int, default=180, help="seconds to wait for wb")
     mod = sub.add_parser("model", help="choose the model and add it to the state file; prints the backend")
     mod.add_argument("--state", required=True)
-    mod.add_argument("--gpus", default="", help="nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits")
-    mod.add_argument("--vllm-up", action="store_true", help="a local vLLM model already answers (not the Vertex AI proxy on its port)")
     mod.add_argument("--vertex-model", default="", help="the Gemini model to serve on Vertex AI")
-    mod.add_argument("--vllm-model", default="", help="the model vLLM serves")
     mod.add_argument("--endpoint-model", default="",
                      help="the model a Vertex AI endpoint in the workspace's project serves, if one was found")
     failed = sub.add_parser("model-failed", help="record that the model did not start: no model, with a message for the page")
@@ -450,8 +412,7 @@ def main(argv=None):
         state["model"] = {"backend": None, "name": "", "reason": "the model did not start", "message": args.message}
         write_state(args.state, state)
         return 0
-    state["model"] = choose_model(state, gpus_from_csv(args.gpus), args.vllm_up,
-                                  args.vertex_model, args.vllm_model, args.endpoint_model)
+    state["model"] = choose_model(state, args.vertex_model, args.endpoint_model)
     write_state(args.state, state)
     print(state["model"]["backend"] or "none")
     return 0

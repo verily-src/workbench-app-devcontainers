@@ -5,8 +5,8 @@ services:
       context: .
       dockerfile: Dockerfile
     restart: always
-    # The local model runs across two GPUs, which pass messages through /dev/shm; Docker's
-    # default of 64 MiB fails at start (the vllm-model README).
+    # For the vllm-model feature, which this app no longer installs: its two GPUs pass messages
+    # through /dev/shm, and Docker's default of 64 MiB fails at start (the vllm-model README).
     shm_size: "32g"
     volumes:
       # Only the lifecycle scripts, not the app folder: the app's user is root here, and a writable
@@ -32,8 +32,9 @@ services:
       USER: "abc"
       DEFAULT_WORKSPACE: "/config"
       SUDO_PASSWORD: "pwd"
-      # The local model, Nemotron 3.5 Super VL on 2x H100 80 GB, and its settings (the vllm-model
-      # feature). Workbench substitutes only a fixed set of template options, so they are set here.
+      # The local model's settings (the vllm-model feature, which this app no longer installs).
+      # The Vertex AI proxy answers on VLLM_PORT and reads VLLM_CONTEXT_LENGTH. Workbench
+      # substitutes only a fixed set of template options, so they are set here.
       VLLM_MODEL: "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4"
       VLLM_PORT: "8000"
       # Not loopback, or the published port above cannot reach it.
@@ -44,13 +45,13 @@ services:
       VLLM_MAX_NUM_SEQS: "8"
       VLLM_LOAD_TIMEOUT_MINUTES: "25"
       VLLM_EXTRA_ARGS: ""
-      # The Gemini model on Vertex AI (the vertex-model feature) the app serves in place of vLLM
-      # when this machine cannot run VLLM_MODEL and the person has the vertex_model feature
-      # (start-services.sh). The agent and the cohort designer use it as they use vLLM.
+      # The Gemini model on Vertex AI (the vertex-model feature) the app serves for a person with
+      # the vertex_model feature (start-services.sh). The agent and the cohort designer use it as
+      # they use vLLM.
       VERTEX_MODEL: "gemini-3.5-flash"
       VERTEX_LOCATION: "global"
       # A Nemotron endpoint on Vertex AI in the workspace's project, ahead of Gemini, for a person
-      # with the vertex_model feature (alpha), when this machine cannot run VLLM_MODEL: "auto" finds the newest dedicated endpoint labelled
+      # with the vertex_model feature: "auto" finds the newest dedicated endpoint labelled
       # ara-model (the vertex-model feature's deploy-endpoint.sh makes one); an endpoint ID picks
       # that one; "off" never looks.
       VERTEX_ENDPOINT: "auto"

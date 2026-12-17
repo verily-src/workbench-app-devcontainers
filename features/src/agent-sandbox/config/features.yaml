@@ -13,7 +13,7 @@ features:
     description: List, run and follow the workspace's registered workflows.
     tool_groups: [workflows]
   vertex_model:
-    tier: alpha
+    tier: beta
     description: >-
-      Vertex AI models (the workspace's Nemotron endpoint, else Gemini) when the app has no GPU
-      for the local model. Off inside a data perimeter.
+      The assistant's model: Vertex AI (the workspace's Nemotron endpoint, else Gemini). The app
+      serves no other model, inside or outside a data perimeter.

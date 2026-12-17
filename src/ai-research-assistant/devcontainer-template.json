@@ -2,7 +2,7 @@
     "id": "ai-research-assistant",
     "version": "0.0.1",
     "name": "AI Research Assistant",
-    "description": "Code-server with OpenCode in an NVIDIA OpenShell sandbox, on a local NVIDIA Nemotron model served by vLLM (Super VL 120B; two H100 80 GB). The sandbox holds no credentials; a policy in the image decides which workspace data and Workbench tools the agent reaches.",
+    "description": "Code-server with OpenCode in an NVIDIA OpenShell sandbox, on a model on Vertex AI in the workspace's project (a Nemotron endpoint, else Gemini). No GPU needed. The sandbox holds no credentials; a policy in the image decides which workspace data and Workbench tools the agent reaches.",
     "documentationURL": "https://github.com/verily-src/workbench-app-devcontainers/tree/master/src/ai-research-assistant",
     "licenseURL": "https://github.com/verily-src/workbench-app-devcontainers/blob/master/LICENSE",
     "options": {

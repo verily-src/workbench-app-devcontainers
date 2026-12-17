@@ -51,22 +51,13 @@ feature_on() {
 
 # Everything the assistant needs, for a person the access check admitted.
 start_assistant() {
-  # The model: the local Nemotron model when this machine runs it (two H100) or vLLM already
-  # answers for it (the Vertex AI proxy on the same port lists the same model, owned by vertex-ai,
-  # and does not count). Otherwise, only for a person with the vertex_model feature (alpha, never inside
-  # a data perimeter): the Nemotron model a Vertex AI endpoint in the workspace's project serves
-  # (VERTEX_ENDPOINT, the vertex-model feature), else Gemini on Vertex AI (VERTEX_MODEL). Otherwise
-  # none, and the page says why.
-  local gpus vllm_up=() backend endpoint="" endpoint_model=""
-  gpus="$(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits 2> /dev/null || true)"
-  if curl -fsS -m 5 "http://127.0.0.1:${VLLM_PORT:-8000}/v1/models" 2> /dev/null |
-      jq -e --arg m "${VLLM_MODEL:-}" 'any(.data[]?; .id == $m and .owned_by != "vertex-ai")' > /dev/null 2>&1; then
-    vllm_up=(--vllm-up)
-  fi
-  # The workspace's endpoint, looked up as the app's user (one or two API calls), only for a person
-  # who may use it. access.py uses it only when the local model can't run here.
-  if [[ ${#vllm_up[@]} -eq 0 && -n "${VERTEX_ENDPOINT:-}" && "${VERTEX_ENDPOINT}" != "off" ]] &&
-      feature_on vertex_model; then
+  # The model, only from Vertex AI and only for a person with the vertex_model feature: the
+  # Nemotron model a Vertex AI endpoint in the workspace's project serves (VERTEX_ENDPOINT, the
+  # vertex-model feature), else Gemini on Vertex AI (VERTEX_MODEL). Otherwise none, and the page
+  # says why. The app no longer installs vLLM (.devcontainer.json), so access.py never picks it.
+  local backend endpoint="" endpoint_model=""
+  # The workspace's endpoint, looked up as the app's user (one or two API calls).
+  if [[ -n "${VERTEX_ENDPOINT:-}" && "${VERTEX_ENDPOINT}" != "off" ]] && feature_on vertex_model; then
     if endpoint="$(sudo -H -u "${USER_NAME}" --preserve-env=VERTEX_ENDPOINT,VERTEX_ENDPOINT_LOCATION,GOOGLE_CLOUD_PROJECT \
         python3 /opt/vertex-model/proxy.py find-endpoint)"; then
       endpoint_model="$(jq -r '.model // empty' <<< "${endpoint}")"
@@ -75,9 +66,8 @@ start_assistant() {
       endpoint=""
     fi
   fi
-  backend="$(sudo -H -u "${USER_NAME}" python3 "${ACCESS}" model --state "${ACCESS_STATE}" --gpus "${gpus}" \
-    ${vllm_up[@]+"${vllm_up[@]}"} --vertex-model "${VERTEX_MODEL:-}" \
-    --vllm-model "${VLLM_MODEL:-}" --endpoint-model "${endpoint_model}")" || {
+  backend="$(sudo -H -u "${USER_NAME}" python3 "${ACCESS}" model --state "${ACCESS_STATE}" \
+    --vertex-model "${VERTEX_MODEL:-}" --endpoint-model "${endpoint_model}")" || {
     echo "access.py could not choose a model for the assistant." >&2
     return 1
   }

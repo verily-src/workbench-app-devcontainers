@@ -1,8 +1,7 @@
 #!/bin/bash
 
 # deploy-endpoint.sh puts Nemotron 3.5 Super VL on a dedicated Vertex AI endpoint in a workspace's
-# project, for every AI Research Assistant app there that has no GPU for it (README.md, "A Nemotron
-# endpoint"). A workspace owner runs it once, from any machine with gcloud and jq, such as a
+# project, for every AI Research Assistant app there (README.md, "A Nemotron endpoint"). A workspace owner runs it once, from any machine with gcloud and jq, such as a
 # Workbench JupyterLab app. It is not part of the app.
 #
 #   deploy-endpoint.sh --yes [--project P] [--region R] [--machine M --accelerator A --count N]

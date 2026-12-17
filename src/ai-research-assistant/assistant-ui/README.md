@@ -90,7 +90,7 @@ are no logo files: the header is text and a square drawn in CSS. To use logos, p
 
 ## Working on the UI
 
-The app needs two H100s and an hour to start. The UI needs neither:
+The app takes a long time to build and start. The UI does not:
 
 ```sh
 dev/run-dev.sh      # then open http://127.0.0.1:9002/

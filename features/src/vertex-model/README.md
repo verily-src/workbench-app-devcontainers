@@ -1,16 +1,15 @@
 # vertex-model
 
-A model on Vertex AI in place of vLLM, for an AI Research Assistant app without the GPUs for the
-local model. A small OpenAI-compatible server (`proxy.py`) listens on vLLM's port and sends each
+The AI Research Assistant app's model, on Vertex AI, in place of vLLM. A small OpenAI-compatible server (`proxy.py`) listens on vLLM's port and sends each
 chat request to Vertex AI in the workspace's own Google Cloud project, as the VM's service account.
 OpenCode in the sandbox keeps the address and API it uses with vLLM, and the credential stays
 outside the sandbox. It answers from one of two places:
 
-Both are for alpha users only, and neither inside a data perimeter (the ai-policy README).
+Both are for the `vertex_model` feature (beta and alpha), inside a data perimeter too (the ai-policy README).
 
 - **A Nemotron endpoint in the workspace's project** (first choice): Super VL served
   by vLLM on a dedicated Vertex AI endpoint that a workspace owner deploys once with
-  `deploy-endpoint.sh` (below). Every alpha user's app in the workspace without the GPUs uses it. The endpoint
+  `deploy-endpoint.sh` (below). Every app in the workspace uses it. The endpoint
   runs vLLM, so requests go on unchanged but for the model's name, and the cohort designer calls
   this server with its usual provider, as it calls vLLM.
 - **Gemini** (when there is no endpoint): Vertex AI's OpenAI-compatible endpoint.
@@ -26,10 +25,9 @@ Both are for alpha users only, and neither inside a data perimeter (the ai-polic
 
 ## Settings
 
-The app's compose file sets these. `start-services.sh` starts this server in place of vLLM when
-the ai-policy feature's `access.py model` chooses the endpoint (the machine has no GPUs that fit
-the local model, and `find-endpoint` found one) or Gemini (no endpoint, and the person has the
-alpha `vertex_model` feature; the ai-policy README).
+The app's compose file sets these. `start-services.sh` starts this server when
+the ai-policy feature's `access.py model` chooses the endpoint (`find-endpoint` found one) or
+Gemini (no endpoint). Both need the `vertex_model` feature (the ai-policy README).
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -77,7 +75,7 @@ Weights come from Hugging Face each time a replica starts, so this needs a works
 reaches the internet, not one under a policy that blocks external traffic.
 
 A replica bills by the hour while deployed, called or not: about $6/h for one RTX PRO 6000 in
-us-central1. One endpoint serves every alpha user's app in the workspace; delete it when the workspace no
+us-central1. One endpoint serves every app in the workspace; delete it when the workspace no
 longer needs it. Apps started while it is up use it; an app started before keeps the model it chose
 until it restarts.
 

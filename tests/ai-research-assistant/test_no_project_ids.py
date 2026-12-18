@@ -6,7 +6,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 FEATURES = ["ai-policy", "agent-sandbox", "cohort-designer", "kumo-forecast", "opencode-harness",
-            "vertex-model", "vllm-model", "wb-mcp-server"]
+            "vertex-model", "vllm-model", "wb-mcp-server", "workspace-executor"]
 ROOTS = ["src/ai-research-assistant", "tests/ai-research-assistant"] + [
     f"{kind}/{feature}" for feature in FEATURES for kind in ("features/src", "tests")]
 # Built from pieces so that this file does not match itself.

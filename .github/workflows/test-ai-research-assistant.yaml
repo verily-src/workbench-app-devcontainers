@@ -11,6 +11,7 @@ on:
       - 'features/src/kumo-forecast/**'
       - 'features/src/vertex-model/**'
       - 'features/src/wb-mcp-server/**'
+      - 'features/src/workspace-executor/**'
       - 'tests/ai-research-assistant/**'
       - 'tests/vllm-model/**'
       - 'tests/ai-policy/**'
@@ -19,6 +20,7 @@ on:
       - 'tests/cohort-designer/**'
       - 'tests/kumo-forecast/**'
       - 'tests/vertex-model/**'
+      - 'tests/workspace-executor/**'
       - '.github/workflows/test-ai-research-assistant.yaml'
   push:
     branches: [master]
@@ -32,6 +34,7 @@ on:
       - 'features/src/kumo-forecast/**'
       - 'features/src/vertex-model/**'
       - 'features/src/wb-mcp-server/**'
+      - 'features/src/workspace-executor/**'
       - 'tests/ai-research-assistant/**'
       - 'tests/vllm-model/**'
       - 'tests/ai-policy/**'
@@ -40,6 +43,7 @@ on:
       - 'tests/cohort-designer/**'
       - 'tests/kumo-forecast/**'
       - 'tests/vertex-model/**'
+      - 'tests/workspace-executor/**'
       - '.github/workflows/test-ai-research-assistant.yaml'
 
 jobs:
@@ -55,13 +59,13 @@ jobs:
             features/src/agent-sandbox/*.sh features/src/agent-sandbox/broker/*.sh \
             features/src/opencode-harness/*.sh features/src/opencode-harness/harnesses/*.sh \
             features/src/cohort-designer/*.sh features/src/kumo-forecast/*.sh \
-            features/src/vertex-model/*.sh
+            features/src/vertex-model/*.sh features/src/workspace-executor/*.sh
       - name: Test the features and the template without a GPU
         run: |
           # The access-gate tests need the assistant UI's requirements; the Kumo forecast tests need
           # pandas, numpy and scikit-learn at the feature's versions (not torch or the Kumo SDK).
           python3 -m pip install --quiet -r src/ai-research-assistant/assistant-ui/requirements.txt \
             pandas==2.3.3 numpy scikit-learn==1.9.1 pyarrow==25.0.0
-          for suite in vllm-model ai-policy agent-sandbox opencode-harness cohort-designer kumo-forecast vertex-model ai-research-assistant; do
+          for suite in vllm-model ai-policy agent-sandbox opencode-harness cohort-designer kumo-forecast vertex-model workspace-executor ai-research-assistant; do
             python3 -m unittest discover -s "tests/${suite}" -v
           done

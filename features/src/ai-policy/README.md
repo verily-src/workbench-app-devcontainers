@@ -111,7 +111,8 @@ Two more files beside `ai-policy.yaml` decide who may use the app and which of i
 get. `access.py` reads them.
 
 - `access.yaml`: the Workbench organization and one group per tier, `beta` and `alpha`. Being in
-  either group (as a member or an admin) admits a person; the alpha group also turns on the
+  either group as a member admits a person (a group admin or an org admin
+  is not a member); the alpha group also turns on the
   alpha features. The app only reads membership (`wb group list`), and only of groups in that
   organization. Nothing at run time replaces the groups: changing them is a change to the
   image.

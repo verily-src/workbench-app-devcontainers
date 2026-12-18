@@ -133,8 +133,10 @@ class TierTests(unittest.TestCase):
         self.assertIsNone(access.tier_of([{"name": "a-group", "currentUserRoles": ["MEMBER"]}], self.access_config),
                           "nor does a group whose org is not given")
 
-    def test_an_admin_counts_and_another_org_or_role_does_not(self):
-        self.assertEqual(access.tier_of(groups("b-group", roles=["ADMIN"]), self.access_config), "beta")
+    def test_only_a_member_counts(self):
+        self.assertIsNone(access.tier_of(groups("a-group", roles=["ADMIN"]), self.access_config),
+                          "a group admin or an org admin is not a member")
+        self.assertEqual(access.tier_of(groups("b-group", roles=["ADMIN", "MEMBER"]), self.access_config), "beta")
         self.assertIsNone(access.tier_of(groups("b-group", roles=["SUPPORT"]), self.access_config))
         self.assertIsNone(access.tier_of(groups("b-group", org="elsewhere"), self.access_config))
 

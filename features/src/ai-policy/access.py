@@ -41,8 +41,9 @@ FEATURE_KEYS = {"tier", "servers", "tool_groups", "description"}
 FEATURE_NAME = re.compile(r"^[a-z][a-z0-9_]{0,40}$")
 # A Workbench group or organization name, as the CLI shows them.
 WB_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")
-# The roles on a group that count as being in it.
-MEMBER_ROLES = {"MEMBER", "ADMIN"}
+# Only MEMBER counts: Workbench also reports ADMIN for a group's admins and for every org admin,
+# and neither is a member.
+MEMBER_ROLES = {"MEMBER"}
 # Where the agent-sandbox feature installs them: the image's files, never the environment's.
 DEFAULT_CONFIG = "/opt/agent-sandbox/config"
 

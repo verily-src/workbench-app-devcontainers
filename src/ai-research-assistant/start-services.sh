@@ -275,6 +275,10 @@ else
   disown
 fi
 
+# An executor for an orchestrator outside the workspace, only if the VM's metadata asks for one
+# (the workspace-executor feature's README). It never fails the app.
+/opt/workspace-executor/start-executor.sh "${USER_NAME}" "${USER_HOME_DIR}" || true
+
 # The script still ends well when the assistant did not start: Workbench runs it as the app's
 # lifecycle command, and a failure there fails the whole app, page included.
 if (( assistant_rc != 0 )); then

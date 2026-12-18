@@ -1,0 +1,22 @@
+{
+  "id": "workspace-executor",
+  "version": "0.0.1",
+  "name": "Workspace executor started from instance metadata",
+  "description": "At app start, if the VM's metadata names a mailbox bucket, downloads the executor bundle that metadata names, refuses it unless its SHA-256 matches the digest in metadata, and starts it as the app's user. Without that metadata it does nothing. For an orchestrator outside the workspace (such as Agent Services) that creates the app and hands it tasks through a workspace bucket.",
+  "options": {
+    "username": {
+      "type": "string",
+      "default": "root",
+      "description": "The user the executor runs as."
+    },
+    "userHomeDir": {
+      "type": "string",
+      "default": "/root",
+      "description": "That user's home directory. The executor's files and log go under it."
+    }
+  },
+  "installsAfter": [
+    "ghcr.io/devcontainers/features/common-utils",
+    "ghcr.io/joshuanianji/devcontainer-features/google-cloud-cli"
+  ]
+}

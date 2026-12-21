@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design tokens preview</title>
+<!-- Open this file directly in a browser. It uses only the generated token files and sample numbers (no real data). -->
+<link rel="stylesheet" href="../static/tokens.css">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script src="../static/echarts-theme.js"></script>
+<style>
+  .wrap { max-width: 1200px; margin: 0 auto; padding: var(--dt-space-5); }
+  .grid { display: grid; gap: var(--dt-space-5); }
+  .g3 { grid-template-columns: repeat(3, 1fr); }
+  .g2 { grid-template-columns: 1fr 1fr; }
+  .sw { display: inline-flex; flex-direction: column; gap: 4px; margin: 0 12px 12px 0; width: 112px; }
+  .sw i { display: block; height: 40px; border-radius: 8px; border: 1px solid var(--dt-color-surface-divider); }
+  .sw b { font-size: 12px; font-weight: 600; } .sw small { font-size: 11px; color: var(--dt-color-text-secondary); }
+  .open i { outline: 2px dashed var(--dt-color-status-high); outline-offset: 2px; }
+  .chart { height: 260px; }
+  .kpi { display: flex; flex-direction: column; gap: 2px; }
+  .kpi .n { color: var(--dt-color-text-secondary); }
+  h2.dt-section { margin: var(--dt-space-5) 0 var(--dt-space-2); }
+</style>
+</head>
+<body class="dt-page">
+<div class="wrap">
+  <div class="dt-title">Design tokens</div>
+  <p class="dt-body" style="color:var(--dt-color-text-secondary)">Dashed red outline = still open with UX (ONEVERILY-166880). Sample numbers only.</p>
+
+  <h2 class="dt-section dt-section">Type</h2>
+  <div class="dt-card">
+    <div class="dt-title" style="font-size:32px">Title (Poppins Light 48)</div>
+    <div class="dt-display">Display 28 Medium: 80%</div>
+    <div class="dt-section">Section 20 SemiBold</div>
+    <div class="dt-card-title">Card title 16 SemiBold</div>
+    <div class="dt-body">Body 14 Regular. Wastewater concentration, last 3 months.</div>
+    <div class="dt-caption" style="color:var(--dt-color-text-secondary)">Caption 12 Regular. n = 412 samples</div>
+  </div>
+
+  <h2 class="dt-section dt-section">Color</h2>
+  <div class="dt-card" id="swatches"></div>
+
+  <h2 class="dt-section dt-section">Charts (theme: verily)</h2>
+  <div class="grid g3">
+    <div class="dt-card"><div class="dt-card-title">Line, three series</div><div class="dt-caption" style="color:var(--dt-color-text-secondary)">n = 1,204 samples</div><div class="chart" id="line"></div></div>
+    <div class="dt-card"><div class="dt-card-title">100% stacked bar with Other</div><div class="dt-caption" style="color:var(--dt-color-text-secondary)">n = 3,880 sequenced samples</div><div class="chart" id="bar"></div></div>
+    <div class="dt-card"><div class="dt-card-title">Map by rate, with no data</div><div class="dt-caption" style="color:var(--dt-color-text-secondary)">Per 100,000 residents; gray = no data or too few samples</div><div class="chart" id="map"></div></div>
+  </div>
+</div>
+
+<script>
+  const T = VerilyTheme.tokens;
+  // swatches, read from the generated token map so this page cannot drift from the tokens
+  const groups = { 'Series (fixed order)': /^color\.data\.series\./, 'Other, no data, reference line': /^color\.data\.(other|nodata|reference-line)/,
+                   'Sequential (map and heat map)': /^color\.data\.sequential\./, 'Brand': /^color\.brand\./, 'Surface and text': /^color\.(surface|text)\./,
+                   'Status': /^color\.status\./ };
+  const openKeys = /^color\.(data\.(other|sequential\.\d)|accent\.|text\.link)/;
+  const host = document.getElementById('swatches');
+  for (const [label, re] of Object.entries(groups)) {
+    const row = document.createElement('div');
+    row.innerHTML = `<div class="dt-card-title" style="margin:8px 0">${label}</div>`;
+    Object.keys(T).filter(k => re.test(k)).forEach(k => {
+      const el = document.createElement('span'); el.className = 'sw' + (openKeys.test(k) ? ' open' : '');
+      el.innerHTML = `<i style="background:${T[k]}"></i><b>${k.replace('color.', '')}</b><small>${T[k]}</small>`; row.appendChild(el);
+    });
+    host.appendChild(row);
+  }
+
+  const months = ['Oct', 'Nov', 'Dec', 'Jan'];
+  echarts.init(document.getElementById('line'), 'verily').setOption({
+    legend: { top: 0, data: ['Flu', 'COVID', 'RSV'] }, grid: { top: 36, left: 40, right: 12, bottom: 28 },
+    xAxis: { type: 'category', data: months }, yAxis: { type: 'value' }, tooltip: { trigger: 'axis' },
+    series: ['Flu', 'COVID', 'RSV'].map((n, i) => ({ name: n, type: 'line', color: VerilyTheme.series[i], data: months.map((_, j) => 8 + i * 4 + Math.round(6 * Math.sin(j + i))) })),
+  });
+
+  const names = ['Variant 1', 'Variant 2', 'Variant 3', 'Variant 4', 'Other'];
+  const weeks = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6'];
+  const share = weeks.map((_, j) => { const a = [0.45 - j * 0.05, 0.2, 0.1 + j * 0.03, 0.05 + j * 0.02]; const o = 1 - a.reduce((s, v) => s + v, 0); return a.concat(o); });
+  echarts.init(document.getElementById('bar'), 'verily').setOption({
+    legend: { top: 0, itemGap: 8, textStyle: { fontSize: 11 } }, grid: { top: 56, left: 40, right: 12, bottom: 28 }, tooltip: { trigger: 'axis' },
+    xAxis: { type: 'category', data: weeks }, yAxis: { type: 'value', max: 1, axisLabel: { formatter: v => Math.round(v * 100) + '%' } },
+    series: names.map((n, i) => ({ name: n, type: 'bar', stack: 'all', color: VerilyTheme.colorFor(n, i), data: share.map(r => +r[i].toFixed(3)) })),
+  });
+
+  fetch('sample/us-states.geojson').then(r => r.json()).then(g => {
+    echarts.registerMap('USA', g);
+    const data = g.features.map((f, i) => ({ name: f.properties.name, value: i % 7 === 0 ? null : +(8 + ((i * 37) % 40)).toFixed(1) })).filter(d => d.value !== null);
+    echarts.init(document.getElementById('map'), 'verily').setOption({
+      tooltip: { trigger: 'item', formatter: p => `${p.name}: ${p.value ?? 'no data'}` },
+      visualMap: { min: 8, max: 48, orient: 'horizontal', left: 'center', bottom: 0, text: ['higher', 'lower'], calculable: false },
+      series: [{ type: 'map', map: 'USA', roam: false, nameProperty: 'name', data }],
+    });
+  }).catch(e => { document.getElementById('map').textContent = 'Map data not found: ' + e; });
+</script>
+</body>
+</html>

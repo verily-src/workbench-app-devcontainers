@@ -36,37 +36,37 @@
   },
   "us-west2-docker.pkg.dev/shared-pub-buckets-94mvrf/workbench-artifacts/app-wondershaper": {
     "tag": "latest",
-    "installed": "sha256:7b20de3adc99c1d3187ad488dc34cf3a2a082e2dcd6f37b5c205b3f48a46059a",
+    "installed": "sha256:91281925748aab50c2bacff56abb377e88851e9c1d5d869ffa6e476bf57e4c06",
     "filter": "src\\/.*\\/docker-compose.yaml"
   },
   "us-west2-docker.pkg.dev/shared-pub-buckets-94mvrf/workbench-artifacts/app-jupyter-extension-builder": {
     "tag": "latest",
-    "installed": "sha256:3c45790647c670e48cb1aef870a08b849b92bb0d663b66e8528c0141a1f258c2",
+    "installed": "sha256:1e1e1d5b34f806042d13c4f78d5f521413fc85f5ac747d466383ab93fb5be5eb",
     "filter": "src\\/.*\\/Dockerfile"
   },
   "us-west2-docker.pkg.dev/shared-pub-buckets-94mvrf/workbench-artifacts/app-aou-jupyter": {
     "tag": "latest",
-    "installed": "sha256:65a88ba488aa48af0660df75cce698ef3c492dcf1cf71e5dfb7dc5d375436b8f",
+    "installed": "sha256:8b700dc7eaf0e33719dd7f00954f196286364741f39e3c6e57aede452ca46fd8",
     "filter": "src\\/.*\\/Dockerfile"
   },
   "us-west2-docker.pkg.dev/shared-pub-buckets-94mvrf/workbench-artifacts/app-workbench-jupyter": {
     "tag": "latest",
-    "installed": "sha256:9ec15a3039b8630b4e26b0cc175f2535a6f57f867a8558a2925fd92654e18530",
+    "installed": "sha256:f364c5d0a4519af2005e8f1e7b08165b338a8660f79b9ead1f2c218d0b9cd2e2",
     "filter": "src\\/.*\\/Dockerfile"
   },
   "ghcr.io/rocker-org/devcontainer/tidyverse": {
     "tag": "4",
-    "installed": "sha256:19a7800a60cfb154158886794ea334b976ffb6a3764fca4d37935a5b4a42ddd6",
+    "installed": "sha256:109a8f0be896034d6f3237f6fe02cf029f0b2baf56fa7a2f462d5c866d6d7a05",
     "filter": "src\\/.*\\/(docker-compose\\.yaml|Dockerfile)"
   },
   "lscr.io/linuxserver/code-server": {
     "tag": "latest",
-    "installed": "sha256:01c2514e5e1c6f2d63ed1fd98b2f34ca35e29345e95eebaf96b78721e18b3dc4",
+    "installed": "sha256:79319c17d3ff708aa444eab426651e9979a768388c7e911ea7efb56bc096ac7b",
     "filter": "src\\/.*\\/(docker-compose\\.yaml|Dockerfile)"
   },
   "golang": {
     "tag": "1.26-alpine",
-    "installed": "sha256:d8fb4fff81351d1107e8cf6e1e542e556dcb78bb55e70631c65813e4a4e685dd",
+    "installed": "sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe",
     "filter": "src\\/.*\\/Dockerfile"
   },
   "node": {
@@ -101,12 +101,12 @@
   },
   "gcr.io/go-containerregistry/crane": {
     "tag": "latest",
-    "installed": "sha256:73527aa7a2a87503a7a3b7139f826ee6daf15a87c3344ea05228a38fbaa0883f",
+    "installed": "sha256:a7c3de7971100561a150ba68fd3f4beff59555320f7273acaedcfa58fa59a5c7",
     "filter": "startupscript\\/butane\\/prefetch-oci-features\\.sh"
   },
   "lscr.io/linuxserver/chromium": {
     "tag": "latest",
-    "installed": "sha256:669d4cd25ce58f2b06be2fb6db9b2443d338e34f753ef7280b520bd6139727be",
+    "installed": "sha256:9a0ba085234aa7e61d614f4dbe3e2b1be23e3a05160bff7b8eb0b1013436200b",
     "filter": "src\\/browser-common\\/Dockerfile"
   }
 }

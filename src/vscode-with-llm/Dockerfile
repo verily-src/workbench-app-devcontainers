@@ -1,4 +1,4 @@
-FROM lscr.io/linuxserver/code-server@sha256:01c2514e5e1c6f2d63ed1fd98b2f34ca35e29345e95eebaf96b78721e18b3dc4
+FROM lscr.io/linuxserver/code-server@sha256:79319c17d3ff708aa444eab426651e9979a768388c7e911ea7efb56bc096ac7b
 
 # Gemini: https://open-vsx.org/extension/Google/geminicodeassist
 # Claude: https://open-vsx.org/extension/Anthropic/claude-code
